@@ -1,0 +1,17 @@
+{
+  "name": "live-prompter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "python3 scripts/serve.py",
+    "demo": "node scripts/browser-demo.mjs",
+    "icons": "python3 scripts/generate_icons.py",
+    "samples": "python3 scripts/make-samples.py"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^0.1.65",
+    "fake-indexeddb": "^6.2.2",
+    "puppeteer-core": "^24.15.0"
+  }
+}

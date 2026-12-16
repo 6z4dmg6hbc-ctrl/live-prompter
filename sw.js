@@ -1,0 +1,92 @@
+/**
+ * Precache the app shell. Bump CACHE_VERSION when any cached file changes
+ * so installed copies drop the old cache and pick up the new files.
+ */
+const CACHE_VERSION = "live-prompter-v1";
+
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./app.js",
+  "./manifest.webmanifest",
+  "./lib/numbers.js",
+  "./lib/zip.js",
+  "./lib/chunk.js",
+  "./lib/cards.js",
+  "./lib/retrieve.js",
+  "./lib/parse.js",
+  "./lib/suggest.js",
+  "./lib/settings.js",
+  "./lib/session.js",
+  "./lib/speech.js",
+  "./lib/db.js",
+  "./lib/library.js",
+  "./vendor/pdfjs/pdf.min.js",
+  "./vendor/pdfjs/pdf.worker.min.js",
+  "./vendor/pdfjs/standard_fonts/FoxitDingbats.pfb",
+  "./vendor/pdfjs/standard_fonts/FoxitFixedBoldItalic.pfb",
+  "./vendor/pdfjs/standard_fonts/FoxitFixedBold.pfb",
+  "./vendor/pdfjs/standard_fonts/FoxitFixedItalic.pfb",
+  "./vendor/pdfjs/standard_fonts/FoxitFixed.pfb",
+  "./vendor/pdfjs/standard_fonts/FoxitSerifBoldItalic.pfb",
+  "./vendor/pdfjs/standard_fonts/FoxitSerifBold.pfb",
+  "./vendor/pdfjs/standard_fonts/FoxitSerifItalic.pfb",
+  "./vendor/pdfjs/standard_fonts/FoxitSerif.pfb",
+  "./vendor/pdfjs/standard_fonts/FoxitSymbol.pfb",
+  "./vendor/pdfjs/standard_fonts/LiberationSans-BoldItalic.ttf",
+  "./vendor/pdfjs/standard_fonts/LiberationSans-Bold.ttf",
+  "./vendor/pdfjs/standard_fonts/LiberationSans-Italic.ttf",
+  "./vendor/pdfjs/standard_fonts/LiberationSans-Regular.ttf",
+  "./icons/favicon-32.png",
+  "./icons/apple-touch-icon.png",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
+  "./icons/icon-maskable-192.png",
+  "./icons/icon-maskable-512.png",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_VERSION)
+      .then((cache) => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  // Never cache POST (or any non-GET). Grok and transcription requests must reach the network.
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith("/sw.js")) return;
+
+  event.respondWith(fromCache(request));
+});
+
+async function fromCache(request) {
+  const cache = await caches.open(CACHE_VERSION);
+  const cached = await cache.match(request, { ignoreSearch: true });
+  if (cached) return cached;
+  try {
+    return await fetch(request);
+  } catch (error) {
+    if (request.mode === "navigate") {
+      const fallback = await cache.match("./index.html", { ignoreSearch: true });
+      if (fallback) return fallback;
+    }
+    throw error;
+  }
+}

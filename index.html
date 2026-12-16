@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101410">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Live Prompter listens while you talk and shows notes from your files beside short Grok suggestions.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Live Prompter">
+  <title>Live Prompter</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="masthead">
+      <img class="mark" src="./icons/icon-192.png" alt="" width="40" height="40">
+      <div class="masthead-text">
+        <h1>Live Prompter</h1>
+        <p id="listen-mode" class="mode">Not listening</p>
+      </div>
+      <button type="button" id="open-settings" class="icon-button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path fill="currentColor" d="M19.14 12.94a7.49 7.49 0 0 0 .05-.94 7.49 7.49 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.28 7.28 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7.28 7.28 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.49 7.49 0 0 0-.05.94 7.49 7.49 0 0 0 .05.94L2.83 14.52a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54c.58-.22 1.13-.54 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/>
+        </svg>
+      </button>
+    </header>
+
+    <div id="install-hint" class="install-hint" hidden>
+      <p>For the app window: Share › Add to Home Screen, and make sure 'Open as Web App' is on, then open it from the Home Screen icon.</p>
+      <button type="button" id="dismiss-hint">Close</button>
+    </div>
+
+    <section id="settings" class="settings" hidden aria-labelledby="settings-heading">
+      <div class="settings-bar">
+        <h2 id="settings-heading">Settings</h2>
+        <button type="button" class="text-toggle" id="close-settings">Done</button>
+      </div>
+      <p class="settings-note">The key stays on this device. It is not part of the app, and nothing is sent until you start listening or tap Test Grok.</p>
+      <div class="card-form">
+        <label class="field">
+          <span>Grok API key</span>
+          <input id="api-key" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste the key from console.x.ai">
+        </label>
+        <label class="field">
+          <span>Connection address</span>
+          <input id="base-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://api.x.ai/v1">
+        </label>
+        <label class="field">
+          <span>Model</span>
+          <input id="model" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="grok-4.7">
+        </label>
+        <label class="field">
+          <span>Transcription address (only if live captions are unavailable)</span>
+          <input id="stt-base-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Leave blank to use live captions">
+        </label>
+        <label class="field">
+          <span>Transcription key</span>
+          <input id="stt-key" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Leave blank to reuse the Grok key">
+        </label>
+        <label class="field">
+          <span>Transcription model</span>
+          <input id="stt-model" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="whisper-1">
+        </label>
+      </div>
+      <p class="hint">Leave the connection address as it is for Grok. Change it only if someone gave you a proxy address, or for another OpenAI-compatible server. Grok does not accept the short recordings, so the transcription address is a different service.</p>
+      <div class="settings-actions">
+        <button type="button" class="secondary" id="test-connection">Test Grok</button>
+        <button type="button" class="quiet" id="forget-settings">Forget key</button>
+      </div>
+      <p id="settings-status" class="status" role="status"></p>
+    </section>
+
+    <div id="stage" class="stage">
+      <div class="prep">
+        <label class="field">
+          <span>Goal</span>
+          <input id="goal" type="text" placeholder="What you want from this talk" enterkeyhint="done">
+        </label>
+        <label class="field">
+          <span>Audience</span>
+          <input id="audience" type="text" placeholder="Who is in the room" enterkeyhint="done">
+        </label>
+      </div>
+
+      <details id="sources" class="sources" open>
+        <summary><span id="sources-summary">No documents yet</span></summary>
+        <p class="hint">On iPhone, Safari can't hand over a whole folder. Select one or more files. iCloud Drive, OneDrive, and Google Drive show up in the Files list.</p>
+        <div class="source-row">
+          <label class="field grow">
+            <span>Source set</span>
+            <select id="set-select"></select>
+          </label>
+          <label class="field grow">
+            <span>New set</span>
+            <input id="set-name" type="text" placeholder="Riverside briefing" enterkeyhint="done">
+          </label>
+          <button type="button" class="secondary" id="add-set">Add set</button>
+        </div>
+        <div class="source-row">
+          <label class="file-picker">
+            <input id="documents" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.markdown,.csv,text/plain,application/pdf">
+            <span>Add documents</span>
+          </label>
+          <button type="button" class="quiet" id="delete-set">Delete this set</button>
+        </div>
+        <ul id="file-list" class="file-list"></ul>
+        <label class="field">
+          <span>Paste text or notes</span>
+          <textarea id="paste" rows="3" placeholder="Paste an outline or a note"></textarea>
+        </label>
+        <div class="source-row">
+          <button type="button" class="secondary" id="add-paste">Add pasted notes</button>
+          <button type="button" class="quiet" id="new-session">Start a fresh session</button>
+        </div>
+      </details>
+
+      <div class="pane-switch" role="tablist" aria-label="Prompter panes">
+        <button type="button" id="tab-material" role="tab" aria-selected="true" aria-controls="pane-material">From your material</button>
+        <button type="button" id="tab-suggestions" role="tab" aria-selected="false" aria-controls="pane-suggestions">Grok suggestions</button>
+      </div>
+
+      <div id="panes" class="panes">
+        <section id="pane-material" class="pane active" role="tabpanel" aria-labelledby="tab-material"></section>
+        <section id="pane-suggestions" class="pane" role="tabpanel" aria-labelledby="tab-suggestions"></section>
+      </div>
+
+      <section id="transcript" class="transcript" aria-live="polite">
+        <p class="eyebrow">Hearing</p>
+        <p id="transcript-final"></p>
+        <p id="transcript-interim"></p>
+      </section>
+
+      <div class="controls">
+        <button type="button" id="listen" class="listen" aria-pressed="false">Start listening</button>
+        <label class="frequency">Update every
+          <input id="frequency" type="range" min="8" max="60" step="1" value="15">
+          <span id="frequency-value">15s</span>
+        </label>
+        <button type="button" class="secondary" id="update-now">Update now</button>
+        <button type="button" class="secondary" id="export">Export notes</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </div>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

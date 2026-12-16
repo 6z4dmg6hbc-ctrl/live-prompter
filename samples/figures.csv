@@ -1,0 +1,4 @@
+asset,metric,value,unit
+Riverside 138 kV tie,summer peak,112,MVA
+Riverside transformer,nameplate,130,MVA
+Spare transformer,lead time,16,months

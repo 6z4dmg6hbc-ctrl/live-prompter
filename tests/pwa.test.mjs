@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+const manifest = JSON.parse(readFileSync(new URL("../manifest.webmanifest", import.meta.url), "utf8"));
+
+function assetList() {
+  const match = sw.match(/const ASSETS = \[([\s\S]*?)\];/);
+  return [...match[1].matchAll(/"(\.\/[^"]*)"/g)].map((item) => item[1]);
+}
+
+function resolveSpecifier(fromFile, specifier) {
+  const base = path.posix.dirname(fromFile);
+  const url = new URL(specifier, `http://local${base.endsWith("/") ? base : `${base}/`}`);
+  return `.${url.pathname}`;
+}
+
+test("manifest can be installed to a home screen", () => {
+  assert.equal(manifest.name, "Live Prompter");
+  assert.equal(manifest.short_name, "Prompter");
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.start_url, "./");
+  assert.equal(manifest.scope, "./");
+  assert.equal(manifest.id, "./");
+  assert.ok(manifest.theme_color);
+  assert.ok(manifest.background_color);
+  const sizes = new Set(manifest.icons.map((icon) => `${icon.sizes}:${icon.purpose}`));
+  assert.ok(sizes.has("192x192:any"));
+  assert.ok(sizes.has("512x512:any"));
+  assert.ok(sizes.has("512x512:maskable"));
+  for (const icon of manifest.icons) {
+    assert.equal(icon.src.startsWith("./"), true);
+    assert.equal(existsSync(new URL(`../${icon.src}`, import.meta.url)), true, icon.src);
+  }
+});
+
+test("page has the Apple web app tags, dark type, and safe-area layout", () => {
+  assert.match(html, /name="viewport"[^>]*viewport-fit=cover/);
+  assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
+  assert.match(html, /name="mobile-web-app-capable" content="yes"/);
+  assert.match(html, /name="apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+  assert.match(html, /name="apple-mobile-web-app-title" content="Live Prompter"/);
+  assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest"/);
+  assert.match(html, /rel="apple-touch-icon"/);
+  assert.match(html, /For the app window: Share › Add to Home Screen/);
+  assert.match(css, /env\(safe-area-inset-top\)/);
+  assert.match(css, /env\(safe-area-inset-bottom\)/);
+  assert.match(css, /env\(safe-area-inset-left\)/);
+  assert.match(css, /env\(safe-area-inset-right\)/);
+  assert.match(css, /color-scheme:\s*dark/);
+  assert.match(css, /#101410/);
+  assert.equal(existsSync(new URL("../.nojekyll", import.meta.url)), true);
+});
+
+test("service worker precaches the shell and never caches API calls", () => {
+  const assets = assetList();
+  const refs = [...html.matchAll(/\b(?:href|src)="([^"]+)"/g)].map((match) => match[1]);
+  for (const ref of refs) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(ref)) continue;
+    assert.ok(assets.includes(ref), `missing from precache: ${ref}`);
+  }
+  const queue = ["./app.js"];
+  const seen = new Set();
+  while (queue.length) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    for (const match of source.matchAll(/from "(\.[^"]+)"/g)) {
+      queue.push(resolveSpecifier(file, match[1]));
+    }
+    for (const match of source.matchAll(/import\("(\.[^"]+)"\)/g)) {
+      queue.push(resolveSpecifier(file, match[1]));
+    }
+  }
+  for (const file of seen) assert.ok(assets.includes(file), file);
+  for (const asset of assets) {
+    if (asset === "./") continue;
+    assert.equal(asset.startsWith("./"), true, asset);
+    assert.equal(existsSync(path.join(root, asset)), true, asset);
+  }
+  const speech = readFileSync(new URL("../lib/speech.js", import.meta.url), "utf8");
+  assert.match(app, /register\("\.\/sw\.js", \{ scope: "\.\/"/);
+  assert.match(speech, /webkitSpeechRecognition/);
+  assert.match(app, /createListener/);
+  assert.match(app, /openDb/);
+  assert.match(app, /localStorage/);
+  assert.match(app, /wakeLock/);
+  assert.match(app, /navigator\.share/);
+  assert.doesNotMatch(html, /(?:href|src)="\//);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v1"/);
+  assert.match(sw, /if \(request\.method !== "GET"\) return;/);
+  assert.doesNotMatch(sw, /cache\.put/);
+  assert.match(sw, /skipWaiting/);
+  assert.match(sw, /caches\.delete/);
+  assert.equal(existsSync(new URL("../icons/apple-touch-icon.png", import.meta.url)), true);
+});
+
+test("scripts and proxy stay out of the precache", () => {
+  const assets = assetList().join("\n");
+  assert.doesNotMatch(assets, /sw\.js/);
+  assert.doesNotMatch(assets, /proxy\//);
+  assert.equal(statSync(new URL("../proxy/worker.js", import.meta.url)).isFile(), true);
+  assert.ok(readdirSync(new URL("../samples", import.meta.url)).includes("talk-outline.md"));
+});
