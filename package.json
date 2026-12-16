@@ -12,6 +12,7 @@
   "devDependencies": {
     "@napi-rs/canvas": "^0.1.65",
     "fake-indexeddb": "^6.2.2",
+    "playwright-core": "^1.57.0",
     "puppeteer-core": "^24.15.0"
   }
 }

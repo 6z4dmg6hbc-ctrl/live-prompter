@@ -24,6 +24,7 @@
         <h1>Live Prompter</h1>
         <p id="listen-mode" class="mode">Not listening</p>
       </div>
+      <button type="button" id="open-setup" class="secondary">Setup</button>
       <button type="button" id="open-settings" class="icon-button" aria-label="Settings">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
           <path fill="currentColor" d="M19.14 12.94a7.49 7.49 0 0 0 .05-.94 7.49 7.49 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.28 7.28 0 0 0-1.63-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54a7.28 7.28 0 0 0-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.49 7.49 0 0 0-.05.94 7.49 7.49 0 0 0 .05.94L2.83 14.52a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54a.5.5 0 0 0 .5.42h3.84a.5.5 0 0 0 .5-.42l.36-2.54c.58-.22 1.13-.54 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/>
@@ -77,6 +78,11 @@
     </section>
 
     <div id="stage" class="stage">
+      <p id="live-alert" class="live-alert" hidden></p>
+      <div id="setup-panel" class="setup-panel">
+      <div class="setup-toolbar">
+        <button type="button" class="secondary" id="close-setup">Back to prompts</button>
+      </div>
       <div class="prep">
         <label class="field">
           <span>Goal</span>
@@ -88,9 +94,9 @@
         </label>
       </div>
 
-      <details id="sources" class="sources" open>
+      <details id="sources" class="sources">
         <summary><span id="sources-summary">No documents yet</span></summary>
-        <p class="hint">On iPhone, Safari can't hand over a whole folder. Select one or more files. iCloud Drive, OneDrive, and Google Drive show up in the Files list.</p>
+        <p class="hint">On iPhone, Safari can't hand over a whole folder. Select the files you want. Pages, Keynote, Numbers, Word, PDF, and text files all work. If a file has no readable text, it stays in the set and Live Prompter asks you to export it as PDF or Word. iCloud Drive, OneDrive, and Google Drive show up in the Files list.</p>
         <div class="source-row">
           <label class="field grow">
             <span>Source set</span>
@@ -104,7 +110,7 @@
         </div>
         <div class="source-row">
           <label class="file-picker">
-            <input id="documents" type="file" multiple accept=".pdf,.docx,.pptx,.txt,.md,.markdown,.csv,text/plain,application/pdf">
+            <input id="documents" type="file" multiple>
             <span>Add documents</span>
           </label>
           <button type="button" class="quiet" id="delete-set">Delete this set</button>
@@ -119,6 +125,7 @@
           <button type="button" class="quiet" id="new-session">Start a fresh session</button>
         </div>
       </details>
+      </div>
 
       <div class="pane-switch" role="tablist" aria-label="Prompter panes">
         <button type="button" id="tab-material" role="tab" aria-selected="true" aria-controls="pane-material">From your material</button>

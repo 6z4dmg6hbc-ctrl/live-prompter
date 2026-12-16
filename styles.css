@@ -121,6 +121,24 @@ button { cursor: pointer; }
   flex-direction: column;
   min-height: 0;
   flex: 1;
+  position: relative;
+}
+
+.setup-toolbar { display: none; padding: 0 16px 8px; }
+
+.live-alert {
+  margin: 0 16px 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #3a2422;
+  color: #ffd2ce;
+  font-size: 16px;
+}
+
+.file-note {
+  margin: 4px 0 0;
+  color: var(--warning);
+  font-size: 14px;
 }
 
 .settings {
@@ -228,6 +246,8 @@ textarea { min-height: 76px; resize: vertical; }
   padding: 4px 0;
   border-bottom: 1px solid var(--line);
 }
+
+.file-list li > div { flex: 1; min-width: 0; }
 
 .grow { flex: 1; min-width: 140px; }
 
@@ -381,6 +401,91 @@ textarea { min-height: 76px; resize: vertical; }
 
 .status { min-height: 1.2em; margin: 0 16px 8px; }
 
+#open-setup { display: none; }
+
+.app.is-live {
+  overflow: hidden;
+}
+
+.app.is-live .stage { overflow: hidden; }
+
+.app.is-live:not(.setup-open) #setup-panel {
+  display: none;
+}
+
+.app.is-live.setup-open #setup-panel {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: auto;
+  background: var(--bg);
+  padding-top: 8px;
+}
+
+.app.is-live.setup-open .setup-toolbar { display: block; }
+
+.app.is-live:not(.setup-open) #open-setup { display: inline-flex; align-items: center; }
+
+.app.is-live #install-hint { display: none !important; }
+
+.app.is-live #live-alert { order: 0; flex: 0 0 auto; }
+
+.app.is-live .transcript {
+  order: 1;
+  flex: 0 0 auto;
+  max-height: 4.8em;
+  margin-top: 0;
+}
+
+.app.is-live .pane-switch { order: 2; flex: 0 0 auto; }
+
+.app.is-live .panes {
+  order: 3;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.app.is-live .controls {
+  order: 4;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas: "stop stop" "freq freq" "now export";
+  align-items: center;
+}
+
+.app.is-live .listen {
+  grid-area: stop;
+  flex: none;
+  width: 100%;
+}
+
+.app.is-live .frequency {
+  grid-area: freq;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.app.is-live #update-now,
+.app.is-live #export {
+  grid-area: auto;
+  width: 100%;
+}
+
+.app.is-live #update-now { grid-area: now; }
+
+.app.is-live #export { grid-area: export; }
+
+.app.is-live #status { display: none; }
+
+.app:not(.is-live) #live-alert { display: none !important; }
+
+.app.is-live .listen {
+  min-height: 56px;
+  font-size: 22px;
+}
+
 @media (min-width: 768px) and (min-height: 700px) {
   .prep { grid-template-columns: 1fr 1fr; }
   .pane-switch {
@@ -399,6 +504,12 @@ textarea { min-height: 76px; resize: vertical; }
   .card-text { font-size: 26px; }
   .listen { flex: 0 0 240px; }
   .controls { flex-wrap: nowrap; }
+  .app.is-live .controls {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "stop stop stop" "freq now export";
+  }
+  .app.is-live #update-now,
+  .app.is-live #export { width: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

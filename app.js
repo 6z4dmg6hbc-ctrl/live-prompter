@@ -28,6 +28,9 @@ const state = {
   inflight: null,
   errors: [],
   suggestionError: "",
+  statusText: "",
+  live: false,
+  setupOpen: false,
   mode: "idle",
   saveTimer: 0,
 };
@@ -60,7 +63,8 @@ function loadPrep() {
 }
 
 function setStatus(text) {
-  $("status").textContent = text || "";
+  state.statusText = text || "";
+  renderChrome();
 }
 
 function transcriptNow() {
@@ -108,11 +112,14 @@ function renderTranscript() {
   $("transcript-interim").textContent = state.interim;
 }
 
-function renderListen() {
+function renderChrome() {
+  const app = document.querySelector(".app");
+  app.classList.toggle("is-live", Boolean(state.live));
+  app.classList.toggle("setup-open", Boolean(state.live && state.setupOpen));
   const button = $("listen");
   const listening = state.listening;
   button.setAttribute("aria-pressed", String(listening));
-  button.textContent = listening ? "Pause" : "Start listening";
+  button.textContent = listening ? "Stop" : "Start listening";
   const labels = {
     idle: "Not listening",
     captions: "Live captions",
@@ -120,6 +127,11 @@ function renderListen() {
     "needs-transcription": "Needs a transcription address",
   };
   $("listen-mode").textContent = labels[state.mode] || "Not listening";
+  const messages = [state.statusText, state.suggestionError].filter(Boolean);
+  const alert = $("live-alert");
+  alert.textContent = messages.join(" ");
+  alert.hidden = messages.length === 0;
+  $("status").textContent = state.statusText || "";
 }
 
 function renderCard(card) {
@@ -195,6 +207,7 @@ function renderPanes() {
     state.suggestionStack,
     "Grok's notes show up here after you start talking. They need an internet connection.",
   );
+  renderChrome();
 }
 
 function renderSources() {
@@ -211,8 +224,17 @@ function renderSources() {
   list.replaceChildren();
   for (const file of state.files) {
     const row = document.createElement("li");
+    const info = document.createElement("div");
     const name = document.createElement("span");
     name.textContent = file.name;
+    info.append(name);
+    const note = state.chunks.find((chunk) => chunk.fileId === file.id && chunk.locator === "unreadable");
+    if (note) {
+      const warning = document.createElement("p");
+      warning.className = "file-note";
+      warning.textContent = note.text;
+      info.append(warning);
+    }
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "quiet";
@@ -221,7 +243,7 @@ function renderSources() {
       await removeStoredFile(state.db, file.id);
       await reload();
     });
-    row.append(name, remove);
+    row.append(info, remove);
     list.append(row);
   }
   const set = state.sets.find((item) => item.id === state.setId);
@@ -352,7 +374,7 @@ const listener = createListener({
   onMode(mode) {
     state.mode = mode;
     state.listening = listener.listening;
-    renderListen();
+    renderChrome();
   },
   onStatus(code) {
     if (code === "no-transcription-address") {
@@ -437,16 +459,19 @@ $("listen").addEventListener("click", () => {
     clearTimeout(state.timer);
     wakeLock?.release?.().catch(() => {});
     wakeLock = null;
-    renderListen();
+    renderChrome();
     refresh();
     return;
   }
   ensureSession();
+  state.live = true;
+  state.setupOpen = false;
+  $("sources").open = false;
   setStatus("");
   const mode = listener.start();
   state.mode = mode;
   state.listening = listener.listening;
-  renderListen();
+  renderChrome();
   if (state.listening) {
     acquireWake();
     armTimer();
@@ -496,8 +521,9 @@ $("documents").addEventListener("change", () => {
     for (const file of files) {
       try {
         setStatus(`Reading ${file.name}…`);
-        await ingestBytes(state.db, state.setId, file.name, new Uint8Array(await file.arrayBuffer()));
-        setStatus(`Added ${file.name}.`);
+        const stored = await ingestBytes(state.db, state.setId, file.name, new Uint8Array(await file.arrayBuffer()));
+        const note = stored.chunks.find((chunk) => chunk.locator === "unreadable");
+        setStatus(note ? note.text : `Added ${file.name}.`);
       } catch (error) {
         state.errors.push(`${file.name}: ${error.message}`);
         setStatus(`Couldn't read ${file.name}. ${error.message}`);
@@ -552,6 +578,12 @@ $("delete-set").addEventListener("click", async () => {
 });
 
 $("new-session").addEventListener("click", async () => {
+  if (state.listening) {
+    listener.stop();
+    state.listening = false;
+    state.mode = "idle";
+    clearTimeout(state.timer);
+  }
   state.finalText = "";
   state.interim = "";
   state.session = null;
@@ -560,7 +592,11 @@ $("new-session").addEventListener("click", async () => {
   state.materialStack = [];
   state.suggestionStack = [];
   state.suggestionError = "";
+  state.live = false;
+  state.setupOpen = false;
+  state.statusText = "";
   renderTranscript();
+  renderChrome();
   await reload();
 });
 
@@ -613,6 +649,17 @@ $("forget-settings").addEventListener("click", () => {
   $("settings-status").textContent = "The key is gone from this device.";
 });
 
+$("open-setup").addEventListener("click", () => {
+  state.setupOpen = true;
+  renderChrome();
+});
+
+$("close-setup").addEventListener("click", () => {
+  state.setupOpen = false;
+  $("sources").open = false;
+  renderChrome();
+});
+
 $("dismiss-hint").addEventListener("click", () => {
   localStorage.setItem("lp.installHint", "1");
   $("install-hint").hidden = true;
@@ -660,6 +707,9 @@ window.__prompter = {
       files: state.files.map((file) => file.name),
       errors: state.errors.slice(),
       mode: state.mode,
+      live: document.querySelector(".app").classList.contains("is-live"),
+      alert: $("live-alert").textContent,
+      listenLabel: $("listen").textContent,
     };
   },
 };
@@ -670,7 +720,7 @@ async function init() {
   if (!isStandalone() && localStorage.getItem("lp.installHint") !== "1") {
     $("install-hint").hidden = false;
   }
-  renderListen();
+  renderChrome();
   renderPanes();
   state.db = await openDb();
   state.sets = await listSets(state.db);

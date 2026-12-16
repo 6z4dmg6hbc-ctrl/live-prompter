@@ -42,13 +42,15 @@ Suggestions need a key from xAI. The key is typed into the phone and saved only 
 1. Type the **goal** and the **audience**. Example: goal "Decide the Riverside outage window", audience "Ops managers".
 2. Under the document line, tap **Choose files**. Pick the notes from the Files app. iCloud Drive, OneDrive, and Google Drive show up there when those apps are installed.
 3. Safari cannot take a whole folder. Select the files you want. You can select more than one.
-4. PDF, Word (`.docx`), PowerPoint (`.pptx`), text, Markdown, and CSV work. A spreadsheet saved as CSV works. An older `.doc` or `.ppt` file does not.
+4. PDF, Word, PowerPoint, Pages, Keynote, Numbers, Excel, text, Markdown, CSV, RTF, and HTML work. The Files list does not grey files out. If a file has no text Live Prompter can read, it still stays in the set and says to export it as PDF or Word. An older `.doc` or `.ppt` file is one of those.
 5. Or paste a note into the box and tap **Add pasted note**.
 6. Name a set (for example "September outage") and tap **New set** when the next meeting should not use this meeting's files. **Remove** drops one file. **Delete this set** drops the set.
 
 ## During the meeting
 
-Tap the big **Start listening** button. The line under the title tells you which listening mode is on:
+Tap the big **Start listening** button. The setup screen steps aside. What you are saying and the prompt cards fill the phone. **Setup** brings the goal, audience, and documents back. **Back to prompts** returns to the cards. **Stop** turns the microphone off and leaves the cards up.
+
+The line under the title tells you which listening mode is on:
 
 - **Live captions** — the phone's own dictation. Turn on Dictation (or Siri) in iOS Settings if this stays silent.
 - **Cloud transcription** — live captions are not available, so the app records a few seconds at a time and sends each clip to the transcription address in Settings. If captions were blocked after you tapped Start, tap Start once more. iOS only turns the microphone on from that tap.
@@ -56,9 +58,9 @@ Tap the big **Start listening** button. The line under the title tells you which
 
 Grok's own API does not take those short recordings. On 16 December 2026, `https://api.x.ai/v1/audio/transcriptions` answered **404**. If you need cloud transcription, the transcription address has to be a different OpenAI-compatible service, with its own key. Leave that address blank when live captions work.
 
-On an iPad in landscape or portrait, the two panes sit side by side. On an iPhone, swipe sideways or tap **From your material** and **Grok suggestions**. The words you just said stay in the strip above the button.
+On an iPad in landscape or portrait, the two panes sit side by side. On an iPhone, swipe sideways or tap **From your material** and **Grok suggestions**. The words you just said stay in the strip above the cards.
 
-**Update every** is how often Grok is asked. The first note arrives after a few seconds, then on that interval. **Update now** asks immediately. **Pin** keeps a card on screen. **Pause** stops the microphone.
+**Update every** is how often Grok is asked. The first note arrives after a few seconds, then on that interval. **Update now** asks immediately. **Pin** keeps a card on screen. If the key is missing, the microphone is blocked, or Grok cannot be reached, that message shows at the top of the live screen.
 
 The screen tries to stay awake while you are listening. iOS can still lock if Low Power Mode or the system refuses.
 

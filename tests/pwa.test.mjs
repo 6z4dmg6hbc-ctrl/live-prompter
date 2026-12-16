@@ -95,7 +95,14 @@ test("service worker precaches the shell and never caches API calls", () => {
   assert.match(app, /wakeLock/);
   assert.match(app, /navigator\.share/);
   assert.doesNotMatch(html, /(?:href|src)="\//);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v1"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v2"/);
+  assert.match(html, /id="live-alert"/);
+  assert.match(html, /id="open-setup"/);
+  assert.match(html, /id="close-setup"/);
+  assert.doesNotMatch(html, /id="documents"[^>]*\baccept=/);
+  assert.match(app, /textContent = listening \? "Stop"/);
+  assert.match(css, /\.app\.is-live:not\(\.setup-open\) #setup-panel \{\s*display:\s*none/);
+  assert.match(css, /\.app\.is-live \.panes/);
   assert.match(sw, /if \(request\.method !== "GET"\) return;/);
   assert.doesNotMatch(sw, /cache\.put/);
   assert.match(sw, /skipWaiting/);
