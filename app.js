@@ -2,7 +2,15 @@ import { cardId, kindLabel, mergeStack, suggestionDelayMs } from "./lib/cards.js
 import { createSet, deleteSet, listFiles, listSets, openDb, saveSession } from "./lib/db.js";
 import { chunksForSet, ingestBytes, removeStoredFile } from "./lib/library.js";
 import { buildIndex, materialForTranscript } from "./lib/retrieve.js";
-import { advanceOrdered, buildSequence, clampIndex, manualStep } from "./lib/sequence.js";
+import {
+  advanceOrdered,
+  applyManualStep,
+  buildSequence,
+  clampIndex,
+  orderedIndicator,
+  setupVisibility,
+  tickOrderedTimer,
+} from "./lib/sequence.js";
 import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.js";
 import { forgetSettings, loadSettings, saveSettings } from "./lib/settings.js";
 import { createListener } from "./lib/speech.js";
@@ -37,6 +45,8 @@ const state = {
   steps: [],
   stepIndex: 0,
   stepHold: null,
+  orderedRemainingMs: null,
+  orderedClock: 0,
   saveTimer: 0,
 };
 
@@ -199,14 +209,60 @@ function fillPane(pane, title, cards, emptyText) {
   pane.append(stack);
 }
 
-function renderModeSwitch() {
-  const ordered = state.promptMode === "ordered";
-  for (const id of ["mode-ordered", "live-mode-ordered"]) {
-    $(id).setAttribute("aria-checked", String(ordered));
-  }
-  for (const id of ["mode-clues", "live-mode-clues"]) {
-    $(id).setAttribute("aria-checked", String(!ordered));
-  }
+function currentIndicator() {
+  const settings = loadSettings(localStorage);
+  return orderedIndicator({
+    advance: settings.orderedAdvance,
+    remainingMs: state.orderedRemainingMs ?? settings.orderedSeconds * 1000,
+    listening: state.listening,
+    lastStep: state.steps.length > 0 && state.stepIndex >= state.steps.length - 1,
+  });
+}
+
+function renderAdvanceSettings() {
+  const settings = loadSettings(localStorage);
+  const visibility = setupVisibility({
+    promptMode: state.promptMode,
+    orderedAdvance: settings.orderedAdvance,
+  });
+  $("ordered-settings").hidden = !visibility.orderedSettings;
+  $("ordered-seconds-field").hidden = !visibility.orderedSeconds;
+  $("advance-speak-note").hidden = !visibility.orderedSpeakNote;
+  $("advance-speak").setAttribute("aria-checked", String(settings.orderedAdvance !== "timed"));
+  $("advance-timed").setAttribute("aria-checked", String(settings.orderedAdvance === "timed"));
+  $("ordered-seconds").value = String(settings.orderedSeconds);
+  $("ordered-seconds-value").textContent = `${settings.orderedSeconds}s`;
+  $("mode-ordered").setAttribute("aria-checked", String(state.promptMode === "ordered"));
+  $("mode-clues").setAttribute("aria-checked", String(state.promptMode !== "ordered"));
+}
+
+function armOrderedClock() {
+  clearInterval(state.orderedClock);
+  state.orderedClock = 0;
+  const settings = loadSettings(localStorage);
+  if (state.promptMode !== "ordered" || settings.orderedAdvance !== "timed" || !state.listening) return;
+  if (state.orderedRemainingMs == null) state.orderedRemainingMs = settings.orderedSeconds * 1000;
+  state.orderedClock = setInterval(() => {
+    const durationMs = loadSettings(localStorage).orderedSeconds * 1000;
+    const moved = tickOrderedTimer({
+      index: state.stepIndex,
+      length: state.steps.length,
+      remainingMs: state.orderedRemainingMs ?? durationMs,
+      elapsedMs: 1000,
+      running: true,
+      durationMs,
+    });
+    state.orderedRemainingMs = moved.remainingMs;
+    if (moved.advanced) {
+      state.stepIndex = moved.index;
+      state.lastSig = "";
+      renderPanes();
+      refresh();
+      return;
+    }
+    const node = document.getElementById("step-indicator");
+    if (node) node.textContent = currentIndicator();
+  }, 1000);
 }
 
 function syncSteps() {
@@ -223,6 +279,7 @@ function syncSteps() {
 
 function followTalk() {
   if (state.promptMode !== "ordered" || !state.steps.length) return false;
+  if (loadSettings(localStorage).orderedAdvance === "timed") return false;
   const moved = advanceOrdered({
     steps: state.steps,
     index: state.stepIndex,
@@ -236,14 +293,17 @@ function followTalk() {
 }
 
 function moveStep(delta) {
-  const moved = manualStep({
+  const settings = loadSettings(localStorage);
+  const moved = applyManualStep({
     steps: state.steps,
     index: state.stepIndex,
     delta,
     transcript: transcriptNow(),
+    durationMs: settings.orderedSeconds * 1000,
   });
   state.stepIndex = moved.index;
   state.stepHold = moved.hold;
+  state.orderedRemainingMs = moved.remainingMs;
   state.lastSig = "";
   renderPanes();
   if (state.live) refresh();
@@ -266,6 +326,7 @@ function setPromptMode(mode) {
     });
     state.materialStack = mergeStack(state.materialStack, material, state.pins);
   }
+  armOrderedClock();
   renderPanes();
   if (state.live) refresh();
 }
@@ -288,9 +349,13 @@ function renderOrdered(pane) {
   const progress = document.createElement("p");
   progress.className = "step-progress";
   progress.textContent = `Step ${index + 1} of ${state.steps.length} · ${current.fileName}`;
+  const indicator = document.createElement("p");
+  indicator.className = "step-indicator";
+  indicator.id = "step-indicator";
+  indicator.textContent = currentIndicator();
   const scroller = document.createElement("div");
   scroller.className = "step-scroll";
-  pane.append(progress, scroller);
+  pane.append(progress, indicator, scroller);
 
   const currentCard = document.createElement("article");
   currentCard.className = "step-card current";
@@ -373,7 +438,7 @@ function renderPanes() {
     state.suggestionStack,
     "Grok's notes show up here after you start talking. They need an internet connection.",
   );
-  renderModeSwitch();
+  renderAdvanceSettings();
   renderChrome();
 }
 
@@ -645,6 +710,7 @@ $("listen").addEventListener("click", () => {
     state.listening = false;
     state.mode = "idle";
     clearTimeout(state.timer);
+    armOrderedClock();
     wakeLock?.release?.().catch(() => {});
     wakeLock = null;
     renderChrome();
@@ -663,6 +729,7 @@ $("listen").addEventListener("click", () => {
   if (state.listening) {
     acquireWake();
     armTimer();
+    armOrderedClock();
   }
 });
 
@@ -779,6 +846,9 @@ $("new-session").addEventListener("click", async () => {
   state.lastSig = "";
   state.stepIndex = 0;
   state.stepHold = null;
+  state.orderedRemainingMs = null;
+  clearInterval(state.orderedClock);
+  state.orderedClock = 0;
   state.materialStack = [];
   state.suggestionStack = [];
   state.suggestionError = "";
@@ -909,11 +979,30 @@ window.__prompter = {
 for (const [id, mode] of [
   ["mode-ordered", "ordered"],
   ["mode-clues", "clues"],
-  ["live-mode-ordered", "ordered"],
-  ["live-mode-clues", "clues"],
 ]) {
   $(id).addEventListener("click", () => setPromptMode(mode));
 }
+
+$("advance-speak").addEventListener("click", () => {
+  saveSettings(localStorage, { orderedAdvance: "speak" });
+  armOrderedClock();
+  renderPanes();
+});
+
+$("advance-timed").addEventListener("click", () => {
+  const settings = saveSettings(localStorage, { orderedAdvance: "timed" });
+  state.orderedRemainingMs = settings.orderedSeconds * 1000;
+  armOrderedClock();
+  renderPanes();
+});
+
+$("ordered-seconds").addEventListener("input", () => {
+  const settings = saveSettings(localStorage, { orderedSeconds: Number($("ordered-seconds").value) });
+  state.orderedRemainingMs = settings.orderedSeconds * 1000;
+  $("ordered-seconds-value").textContent = `${settings.orderedSeconds}s`;
+  const node = document.getElementById("step-indicator");
+  if (node) node.textContent = currentIndicator();
+});
 
 async function init() {
   loadPrep();

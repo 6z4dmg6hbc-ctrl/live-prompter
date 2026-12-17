@@ -8,8 +8,15 @@ test("settings live in one localStorage value and default to Grok", () => {
   assert.equal(loadSettings(storage).baseUrl, "https://api.x.ai/v1");
   assert.equal(loadSettings(storage).model, "grok-4.7");
   assert.equal(loadSettings(storage).promptMode, "clues");
-  saveSettings(storage, { promptMode: "ordered" });
+  assert.equal(loadSettings(storage).orderedAdvance, "speak");
+  assert.equal(loadSettings(storage).orderedSeconds, 45);
+  saveSettings(storage, { promptMode: "ordered", orderedAdvance: "timed", orderedSeconds: 10 });
   assert.equal(loadSettings(storage).promptMode, "ordered");
+  assert.equal(loadSettings(storage).orderedAdvance, "timed");
+  assert.equal(loadSettings(storage).orderedSeconds, 15);
+  saveSettings(storage, { orderedSeconds: 400, orderedAdvance: "later" });
+  assert.equal(loadSettings(storage).orderedSeconds, 180);
+  assert.equal(loadSettings(storage).orderedAdvance, "speak");
   saveSettings(storage, { promptMode: "sideways" });
   assert.equal(loadSettings(storage).promptMode, "clues");
   const saved = saveSettings(storage, { apiKey: "secret-value-for-test", frequencySec: 4, baseUrl: "http://127.0.0.1:11434/v1" });

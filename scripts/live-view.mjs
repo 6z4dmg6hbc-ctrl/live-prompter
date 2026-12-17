@@ -96,6 +96,32 @@ async function prepare(page) {
   }, suggestions);
 }
 
+async function chooseOrdered(page, advance) {
+  await page.click("#open-setup");
+  const cluesHidden = await page.locator("#ordered-settings").getAttribute("hidden");
+  if (cluesHidden === null) throw new Error("Ordered settings were visible while Clues was selected");
+  await page.click("#mode-ordered");
+  await page.waitForFunction(() => document.querySelector("#ordered-settings").hidden === false);
+  if (advance === "timed") {
+    await page.click("#advance-timed");
+    await page.waitForFunction(() => document.querySelector("#ordered-seconds-field").hidden === false);
+  } else {
+    await page.waitForFunction(() => document.querySelector("#ordered-seconds-field").hidden === true);
+  }
+  await page.click("#close-setup");
+  await page.waitForFunction(() => {
+    const snap = window.__prompter.snapshot();
+    const liveToggle = document.querySelector("#live-mode-ordered, #live-mode-clues, .live-mode");
+    return snap.promptMode === "ordered"
+      && snap.live
+      && !liveToggle
+      && /Step \d+ of \d+/.test(snap.material)
+      && /up next/i.test(snap.material)
+      && /current/i.test(snap.material);
+  });
+  await page.waitForTimeout(400);
+}
+
 async function loadTalk(page, base) {
   await page.goto(base, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__prompter && window.__prompter.ready);
@@ -198,15 +224,11 @@ async function main() {
     if (parseFloat(iphone.paddingTop) < 47 || parseFloat(iphone.paddingBottom) < 34) {
       throw new Error(`Safe area was not applied: ${iphone.paddingTop} ${iphone.paddingBottom}`);
     }
+    if (await page.locator(".live-mode").count()) throw new Error("The live screen still has a mode toggle");
     const materialShot = await saveShot(page, "iphone-live-material.png");
     const cluesShot = await saveShot(page, "iphone-live-clues.png");
     const heard = await page.locator("#transcript-final").innerText();
-    await page.click("#live-mode-ordered");
-    await page.waitForFunction(() => {
-      const snap = window.__prompter.snapshot();
-      return snap.promptMode === "ordered" && /Step \d+ of \d+/.test(snap.material) && /up next/i.test(snap.material) && /current/i.test(snap.material);
-    });
-    await page.waitForTimeout(400);
+    await chooseOrdered(page, "speak");
     const orderedPhone = await metrics(page);
     if (orderedPhone.material.height < 360 || orderedPhone.setup !== "none") {
       throw new Error(`Ordered iPhone live view failed: ${JSON.stringify(orderedPhone.parts)}`);
@@ -215,6 +237,8 @@ async function main() {
     if (stillHeard !== heard) throw new Error("Switching mode cleared the transcript");
     const storedMode = await page.evaluate(() => JSON.parse(localStorage.getItem("lp.settings")).promptMode);
     if (storedMode !== "ordered") throw new Error(`Mode was not saved: ${storedMode}`);
+    const speakText = await page.locator("#pane-material").innerText();
+    if (!/talk through/i.test(speakText)) throw new Error(`Speak-through indicator missing: ${speakText.slice(0, 240)}`);
     const orderedShot = await saveShot(page, "iphone-live-ordered.png");
     await page.click("#tab-suggestions");
     await page.waitForTimeout(400);
@@ -254,12 +278,9 @@ async function main() {
     const landscapeShot = await saveShot(pad, "ipad-live-landscape.png");
     const ipadCluesLandscapeShot = await saveShot(pad, "ipad-live-clues-landscape.png");
     await pad.setViewportSize({ width: devices["iPad Pro 11"].viewport.width, height: devices["iPad Pro 11"].viewport.height });
-    await pad.click("#live-mode-ordered");
-    await pad.waitForFunction(() => {
-      const snap = window.__prompter.snapshot();
-      return snap.promptMode === "ordered" && /Step \d+ of \d+/.test(snap.material) && /up next/i.test(snap.material);
-    });
-    await pad.waitForTimeout(400);
+    await chooseOrdered(pad, "timed");
+    const timedText = await pad.locator("#pane-material").innerText();
+    if (!/Next in \d+:\d+/.test(timedText)) throw new Error(`Timed indicator missing: ${timedText.slice(0, 240)}`);
     const orderedPad = await metrics(pad);
     if (orderedPad.material.width < 200 || orderedPad.suggestions.width < 200) {
       throw new Error(`Ordered iPad portrait was not side by side: ${JSON.stringify(orderedPad)}`);

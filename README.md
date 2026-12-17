@@ -50,7 +50,7 @@ Suggestions need a key from xAI. The key is typed into the phone and saved only 
 
 Tap the big **Start listening** button. The setup screen steps aside. What you are saying and the prompt cards fill the phone. **Setup** brings the goal, audience, and documents back. **Back to prompts** returns to the cards. **Stop** turns the microphone off and leaves the cards up.
 
-**Ordered** walks the notes from the first point to the last. The material pane shows the step you are on, the point up next, and Prev / Next. It moves ahead as you finish a point, and it stays in order. **Clues** pulls the notes that match whatever you just said, which fits a meeting or questions. Choose either one in Setup, or on the live screen. The choice stays on this phone, and switching does not clear what was heard.
+**Ordered** walks the notes from the first point to the last. Each step is a speaking beat: the heading stays with the lines under it, and the material pane shows the step you are on, the point up next, and Prev / Next. In Setup, Ordered can wait until you have talked through the point, or move on a timer. **Clues** pulls the notes that match whatever you just said, which fits a meeting or questions. Choose the mode in Setup. The live screen shows only that mode, and switching does not clear what was heard.
 
 The line under the title tells you which listening mode is on:
 

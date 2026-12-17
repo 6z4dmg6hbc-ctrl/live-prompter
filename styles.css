@@ -332,7 +332,31 @@ textarea { min-height: 76px; resize: vertical; }
 
 .mode-hint { margin-top: 0; }
 
-.live-mode { display: none; }
+.ordered-settings { margin: 0 16px 12px; }
+
+.advance-choice {
+  display: grid;
+  gap: 8px;
+}
+
+.advance-choice button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 700;
+  text-align: left;
+  padding: 8px 12px;
+}
+
+.advance-choice button[aria-checked="true"] {
+  background: #2a2418;
+  color: var(--text);
+  border-color: var(--amber);
+}
+
+.ordered-seconds { margin: 8px 0 0; }
 
 .pane-kicker {
   margin: -4px 0 8px;
@@ -341,10 +365,17 @@ textarea { min-height: 76px; resize: vertical; }
 }
 
 .step-progress {
-  margin: 0 0 8px;
+  margin: 0 0 2px;
   color: var(--amber);
   font-size: 15px;
   font-weight: 700;
+}
+
+.step-indicator {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
 }
 
 .step-card {
@@ -565,30 +596,18 @@ textarea { min-height: 76px; resize: vertical; }
   margin-top: 0;
 }
 
-.app.is-live .live-mode {
-  display: grid;
-  order: 2;
-  flex: 0 0 auto;
-  margin: 0 16px 4px;
-}
-
-.app.is-live .live-mode button {
-  min-height: 36px;
-  padding: 4px 8px;
-}
-
-.app.is-live .pane-switch { order: 3; flex: 0 0 auto; padding-bottom: 4px; }
+.app.is-live .pane-switch { order: 2; flex: 0 0 auto; padding-bottom: 4px; }
 
 .app.is-live .pane-switch button { min-height: 40px; }
 
 .app.is-live .panes {
-  order: 4;
+  order: 3;
   flex: 1 1 auto;
   min-height: 0;
 }
 
 .app.is-live .controls {
-  order: 5;
+  order: 4;
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: 1fr 1fr;

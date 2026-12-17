@@ -103,7 +103,19 @@
           <small>In the moment</small>
         </button>
       </div>
-      <p class="hint mode-hint">Ordered walks your notes from the first point to the last. Clues pulls whatever matches what you are saying. You can switch during the talk without losing what was heard.</p>
+      <p class="hint mode-hint">Ordered walks your notes from the first point to the last. Clues pulls whatever matches what you are saying. Pick one here. The live screen shows only that mode.</p>
+      <div id="ordered-settings" class="ordered-settings" hidden>
+        <div class="advance-choice" role="radiogroup" aria-label="How Ordered advances">
+          <button type="button" id="advance-speak" role="radio" aria-checked="true">Wait until I speak through it</button>
+          <button type="button" id="advance-timed" role="radio" aria-checked="false">Timed</button>
+        </div>
+        <p id="advance-speak-note" class="hint">Moves to the next point after you have talked through the one on screen.</p>
+        <label id="ordered-seconds-field" class="frequency ordered-seconds" hidden>
+          Advance every
+          <input id="ordered-seconds" type="range" min="15" max="180" step="5" value="45">
+          <span id="ordered-seconds-value">45s</span>
+        </label>
+      </div>
 
       <details id="sources" class="sources">
         <summary><span id="sources-summary">No documents yet</span></summary>
@@ -142,11 +154,6 @@
         <button type="button" id="tab-material" role="tab" aria-selected="true" aria-controls="pane-material">From your material</button>
         <button type="button" id="tab-suggestions" role="tab" aria-selected="false" aria-controls="pane-suggestions">Grok suggestions</button>
       </div>
-      <div class="prompt-mode live-mode" role="radiogroup" aria-label="Prompting mode">
-        <button type="button" id="live-mode-ordered" role="radio" aria-checked="false">Ordered</button>
-        <button type="button" id="live-mode-clues" role="radio" aria-checked="true">Clues</button>
-      </div>
-
       <div id="panes" class="panes">
         <section id="pane-material" class="pane active" role="tabpanel" aria-labelledby="tab-material"></section>
         <section id="pane-suggestions" class="pane" role="tabpanel" aria-labelledby="tab-suggestions"></section>
