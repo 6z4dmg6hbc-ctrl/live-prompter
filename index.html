@@ -93,6 +93,17 @@
           <input id="audience" type="text" placeholder="Who is in the room" enterkeyhint="done">
         </label>
       </div>
+      <div class="prompt-mode setup-mode" role="radiogroup" aria-label="Prompting mode">
+        <button type="button" id="mode-ordered" role="radio" aria-checked="false">
+          Ordered
+          <small>Start to end</small>
+        </button>
+        <button type="button" id="mode-clues" role="radio" aria-checked="true">
+          Clues
+          <small>In the moment</small>
+        </button>
+      </div>
+      <p class="hint mode-hint">Ordered walks your notes from the first point to the last. Clues pulls whatever matches what you are saying. You can switch during the talk without losing what was heard.</p>
 
       <details id="sources" class="sources">
         <summary><span id="sources-summary">No documents yet</span></summary>
@@ -130,6 +141,10 @@
       <div class="pane-switch" role="tablist" aria-label="Prompter panes">
         <button type="button" id="tab-material" role="tab" aria-selected="true" aria-controls="pane-material">From your material</button>
         <button type="button" id="tab-suggestions" role="tab" aria-selected="false" aria-controls="pane-suggestions">Grok suggestions</button>
+      </div>
+      <div class="prompt-mode live-mode" role="radiogroup" aria-label="Prompting mode">
+        <button type="button" id="live-mode-ordered" role="radio" aria-checked="false">Ordered</button>
+        <button type="button" id="live-mode-clues" role="radio" aria-checked="true">Clues</button>
       </div>
 
       <div id="panes" class="panes">

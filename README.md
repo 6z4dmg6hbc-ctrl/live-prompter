@@ -50,6 +50,8 @@ Suggestions need a key from xAI. The key is typed into the phone and saved only 
 
 Tap the big **Start listening** button. The setup screen steps aside. What you are saying and the prompt cards fill the phone. **Setup** brings the goal, audience, and documents back. **Back to prompts** returns to the cards. **Stop** turns the microphone off and leaves the cards up.
 
+**Ordered** walks the notes from the first point to the last. The material pane shows the step you are on, the point up next, and Prev / Next. It moves ahead as you finish a point, and it stays in order. **Clues** pulls the notes that match whatever you just said, which fits a meeting or questions. Choose either one in Setup, or on the live screen. The choice stays on this phone, and switching does not clear what was heard.
+
 The line under the title tells you which listening mode is on:
 
 - **Live captions** — the phone's own dictation. Turn on Dictation (or Siri) in iOS Settings if this stays silent.

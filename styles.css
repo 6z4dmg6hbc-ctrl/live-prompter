@@ -297,6 +297,133 @@ textarea { min-height: 76px; resize: vertical; }
   color: var(--muted);
 }
 
+.prompt-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 16px 8px;
+}
+
+.prompt-mode button {
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 750;
+  padding: 6px 10px;
+}
+
+.prompt-mode button small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
+.prompt-mode button[aria-checked="true"] {
+  background: #2a2418;
+  color: var(--text);
+  border-color: var(--amber);
+}
+
+.mode-hint { margin-top: 0; }
+
+.live-mode { display: none; }
+
+.pane-kicker {
+  margin: -4px 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.step-progress {
+  margin: 0 0 8px;
+  color: var(--amber);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.step-card {
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin: 0 0 8px;
+}
+
+.step-card.current {
+  background: var(--material);
+  border-left: 4px solid var(--amber);
+}
+
+.step-card.upcoming {
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+.step-kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.step-title {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.step-card.upcoming .step-title {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.step-points {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.step-points li {
+  margin: 4px 0;
+  font-size: 18px;
+}
+
+.step-preview {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.step-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.step-nav {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding-top: 4px;
+}
+
+.step-nav button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--card);
+  font-weight: 700;
+}
+
+.step-nav button:disabled { opacity: 0.4; }
+
 .stack { display: flex; flex-direction: column; gap: 10px; }
 
 .card {
@@ -434,20 +561,34 @@ textarea { min-height: 76px; resize: vertical; }
 .app.is-live .transcript {
   order: 1;
   flex: 0 0 auto;
-  max-height: 4.8em;
+  max-height: 4.4em;
   margin-top: 0;
 }
 
-.app.is-live .pane-switch { order: 2; flex: 0 0 auto; }
+.app.is-live .live-mode {
+  display: grid;
+  order: 2;
+  flex: 0 0 auto;
+  margin: 0 16px 4px;
+}
+
+.app.is-live .live-mode button {
+  min-height: 36px;
+  padding: 4px 8px;
+}
+
+.app.is-live .pane-switch { order: 3; flex: 0 0 auto; padding-bottom: 4px; }
+
+.app.is-live .pane-switch button { min-height: 40px; }
 
 .app.is-live .panes {
-  order: 3;
+  order: 4;
   flex: 1 1 auto;
   min-height: 0;
 }
 
 .app.is-live .controls {
-  order: 4;
+  order: 5;
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -502,6 +643,9 @@ textarea { min-height: 76px; resize: vertical; }
   }
   .pane { display: flex; flex-direction: column; }
   .card-text { font-size: 26px; }
+  .step-title { font-size: 28px; }
+  .step-card.upcoming .step-title { font-size: 22px; }
+  .step-points li { font-size: 22px; }
   .listen { flex: 0 0 240px; }
   .controls { flex-wrap: nowrap; }
   .app.is-live .controls {

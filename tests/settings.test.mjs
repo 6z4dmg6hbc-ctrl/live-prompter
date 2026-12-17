@@ -7,6 +7,11 @@ test("settings live in one localStorage value and default to Grok", () => {
   const storage = memoryStorage();
   assert.equal(loadSettings(storage).baseUrl, "https://api.x.ai/v1");
   assert.equal(loadSettings(storage).model, "grok-4.7");
+  assert.equal(loadSettings(storage).promptMode, "clues");
+  saveSettings(storage, { promptMode: "ordered" });
+  assert.equal(loadSettings(storage).promptMode, "ordered");
+  saveSettings(storage, { promptMode: "sideways" });
+  assert.equal(loadSettings(storage).promptMode, "clues");
   const saved = saveSettings(storage, { apiKey: "secret-value-for-test", frequencySec: 4, baseUrl: "http://127.0.0.1:11434/v1" });
   assert.equal(saved.frequencySec, 8);
   assert.equal(saved.baseUrl, "http://127.0.0.1:11434/v1");

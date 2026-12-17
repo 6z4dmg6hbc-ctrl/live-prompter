@@ -199,9 +199,27 @@ async function main() {
       throw new Error(`Safe area was not applied: ${iphone.paddingTop} ${iphone.paddingBottom}`);
     }
     const materialShot = await saveShot(page, "iphone-live-material.png");
+    const cluesShot = await saveShot(page, "iphone-live-clues.png");
+    const heard = await page.locator("#transcript-final").innerText();
+    await page.click("#live-mode-ordered");
+    await page.waitForFunction(() => {
+      const snap = window.__prompter.snapshot();
+      return snap.promptMode === "ordered" && /Step \d+ of \d+/.test(snap.material) && /up next/i.test(snap.material) && /current/i.test(snap.material);
+    });
+    await page.waitForTimeout(400);
+    const orderedPhone = await metrics(page);
+    if (orderedPhone.material.height < 360 || orderedPhone.setup !== "none") {
+      throw new Error(`Ordered iPhone live view failed: ${JSON.stringify(orderedPhone.parts)}`);
+    }
+    const stillHeard = await page.locator("#transcript-final").innerText();
+    if (stillHeard !== heard) throw new Error("Switching mode cleared the transcript");
+    const storedMode = await page.evaluate(() => JSON.parse(localStorage.getItem("lp.settings")).promptMode);
+    if (storedMode !== "ordered") throw new Error(`Mode was not saved: ${storedMode}`);
+    const orderedShot = await saveShot(page, "iphone-live-ordered.png");
     await page.click("#tab-suggestions");
     await page.waitForTimeout(400);
     const suggestionsShot = await saveShot(page, "iphone-live-suggestions.png");
+    await page.click("#tab-material");
     await page.setViewportSize({ width: 393, height: 852 });
     await applyInsets(page, { top: 59, left: 0, bottom: 34, right: 0 });
     await page.waitForTimeout(200);
@@ -223,6 +241,7 @@ async function main() {
       throw new Error(`iPad portrait was not side by side: ${JSON.stringify(portrait)}`);
     }
     const portraitShot = await saveShot(pad, "ipad-live-portrait.png");
+    const ipadCluesShot = await saveShot(pad, "ipad-live-clues.png");
     const landscape = devices["iPad Pro 11 landscape"] || {
       viewport: { width: 1194, height: 834 },
     };
@@ -233,7 +252,43 @@ async function main() {
       throw new Error(`iPad landscape was not side by side: ${JSON.stringify(wide)}`);
     }
     const landscapeShot = await saveShot(pad, "ipad-live-landscape.png");
-    console.log(JSON.stringify({ materialShot, suggestionsShot, iphone15Shot, portraitShot, landscapeShot, iphone, portrait, wide }, null, 2));
+    const ipadCluesLandscapeShot = await saveShot(pad, "ipad-live-clues-landscape.png");
+    await pad.setViewportSize({ width: devices["iPad Pro 11"].viewport.width, height: devices["iPad Pro 11"].viewport.height });
+    await pad.click("#live-mode-ordered");
+    await pad.waitForFunction(() => {
+      const snap = window.__prompter.snapshot();
+      return snap.promptMode === "ordered" && /Step \d+ of \d+/.test(snap.material) && /up next/i.test(snap.material);
+    });
+    await pad.waitForTimeout(400);
+    const orderedPad = await metrics(pad);
+    if (orderedPad.material.width < 200 || orderedPad.suggestions.width < 200) {
+      throw new Error(`Ordered iPad portrait was not side by side: ${JSON.stringify(orderedPad)}`);
+    }
+    const ipadOrderedShot = await saveShot(pad, "ipad-live-ordered.png");
+    await pad.setViewportSize({ width: landscape.viewport.width, height: landscape.viewport.height });
+    await pad.waitForTimeout(200);
+    const orderedWide = await metrics(pad);
+    if (orderedWide.material.width < 200 || orderedWide.suggestions.width < 200) {
+      throw new Error(`Ordered iPad landscape was not side by side: ${JSON.stringify(orderedWide)}`);
+    }
+    const ipadOrderedLandscapeShot = await saveShot(pad, "ipad-live-ordered-landscape.png");
+    console.log(JSON.stringify({
+      materialShot,
+      cluesShot,
+      orderedShot,
+      suggestionsShot,
+      iphone15Shot,
+      portraitShot,
+      ipadCluesShot,
+      landscapeShot,
+      ipadCluesLandscapeShot,
+      ipadOrderedShot,
+      ipadOrderedLandscapeShot,
+      iphone,
+      orderedPhone,
+      portrait,
+      wide,
+    }, null, 2));
   } finally {
     if (browser) await browser.close();
     server.kill("SIGTERM");

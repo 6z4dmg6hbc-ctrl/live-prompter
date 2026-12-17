@@ -109,6 +109,51 @@ test("a split event stream becomes suggestion cards", async () => {
   assert.equal(cards[1].kind, "next");
 });
 
+test("ordered and clues prompts ask for different live help", () => {
+  const steps = [
+    { title: "Transformer limit", text: "Keep continuous loading at or below 80 percent of nameplate.", fileName: "talk-outline.md", locator: "Transformer limit" },
+    { title: "Spare transformer", text: "The spare transformer lead time is 16 months.", fileName: "talk-outline.md", locator: "Spare transformer" },
+    { title: "Paint", text: "The paint code is PURPLE-LATER-STEP.", fileName: "paint.txt", locator: "text" },
+  ];
+  const ordered = prepareSuggestion({
+    baseUrl: "https://api.x.ai/v1",
+    apiKey: "test-key-not-real",
+    model: "grok-4.7",
+    index,
+    transcript,
+    prep: { goal: "Decide the outage window", audience: "Ops managers" },
+    mode: "ordered",
+    steps,
+    stepIndex: 0,
+  });
+  const orderedBody = JSON.stringify(ordered.request.body);
+  assert.match(orderedBody, /80 percent of nameplate/);
+  assert.match(orderedBody, /16 months/);
+  assert.match(orderedBody, /ninety five|95/);
+  assert.match(orderedBody, /current step/);
+  assert.match(orderedBody, /transition/);
+  assert.doesNotMatch(orderedBody, /PURPLE-LATER-STEP/);
+  assert.equal(ordered.mode, "ordered");
+
+  const clues = prepareSuggestion({
+    baseUrl: "https://api.x.ai/v1",
+    apiKey: "test-key-not-real",
+    model: "grok-4.7",
+    index,
+    transcript,
+    prep: { goal: "Decide the outage window", audience: "Ops managers" },
+    mode: "clues",
+  });
+  const cluesBody = JSON.stringify(clues.request.body);
+  const cluesUser = JSON.parse(clues.request.body.messages[1].content);
+  assert.equal(cluesUser.mode, "clues");
+  assert.ok(cluesUser.clues.length > 0);
+  assert.match(cluesBody, /follow-up/);
+  assert.match(cluesBody, /80 percent/);
+  assert.doesNotMatch(cluesBody, /PURPLE-SUBSTATION-PAINT-CODE/);
+  assert.equal(clues.mode, "clues");
+});
+
 test("provider errors stay plain and a probe uses the saved connection", () => {
   const denied = new Error("no");
   denied.status = 401;

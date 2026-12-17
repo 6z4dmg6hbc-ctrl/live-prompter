@@ -2,6 +2,7 @@ import { cardId, kindLabel, mergeStack, suggestionDelayMs } from "./lib/cards.js
 import { createSet, deleteSet, listFiles, listSets, openDb, saveSession } from "./lib/db.js";
 import { chunksForSet, ingestBytes, removeStoredFile } from "./lib/library.js";
 import { buildIndex, materialForTranscript } from "./lib/retrieve.js";
+import { advanceOrdered, buildSequence, clampIndex, manualStep } from "./lib/sequence.js";
 import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.js";
 import { forgetSettings, loadSettings, saveSettings } from "./lib/settings.js";
 import { createListener } from "./lib/speech.js";
@@ -32,6 +33,10 @@ const state = {
   live: false,
   setupOpen: false,
   mode: "idle",
+  promptMode: "clues",
+  steps: [],
+  stepIndex: 0,
+  stepHold: null,
   saveTimer: 0,
 };
 
@@ -194,19 +199,181 @@ function fillPane(pane, title, cards, emptyText) {
   pane.append(stack);
 }
 
+function renderModeSwitch() {
+  const ordered = state.promptMode === "ordered";
+  for (const id of ["mode-ordered", "live-mode-ordered"]) {
+    $(id).setAttribute("aria-checked", String(ordered));
+  }
+  for (const id of ["mode-clues", "live-mode-clues"]) {
+    $(id).setAttribute("aria-checked", String(!ordered));
+  }
+}
+
+function syncSteps() {
+  const steps = buildSequence(state.chunks, state.files);
+  const same = steps.length === state.steps.length && steps.every((step, index) => step.id === state.steps[index]?.id);
+  state.steps = steps;
+  if (!same) {
+    state.stepIndex = 0;
+    state.stepHold = null;
+  } else {
+    state.stepIndex = clampIndex(state.stepIndex, steps.length);
+  }
+}
+
+function followTalk() {
+  if (state.promptMode !== "ordered" || !state.steps.length) return false;
+  const moved = advanceOrdered({
+    steps: state.steps,
+    index: state.stepIndex,
+    transcript: transcriptNow(),
+    heldTranscript: state.stepHold,
+  });
+  const changed = moved.index !== state.stepIndex;
+  state.stepIndex = moved.index;
+  state.stepHold = moved.hold;
+  return changed;
+}
+
+function moveStep(delta) {
+  const moved = manualStep({
+    steps: state.steps,
+    index: state.stepIndex,
+    delta,
+    transcript: transcriptNow(),
+  });
+  state.stepIndex = moved.index;
+  state.stepHold = moved.hold;
+  state.lastSig = "";
+  renderPanes();
+  if (state.live) refresh();
+}
+
+function setPromptMode(mode) {
+  const next = mode === "ordered" ? "ordered" : "clues";
+  if (next === state.promptMode) return;
+  state.promptMode = next;
+  saveSettings(localStorage, { promptMode: next });
+  state.lastSig = "";
+  if (next === "ordered") {
+    syncSteps();
+    followTalk();
+  } else {
+    const material = materialForTranscript({
+      index: buildIndex(state.chunks),
+      transcript: transcriptNow(),
+      prep: readPrep(),
+    });
+    state.materialStack = mergeStack(state.materialStack, material, state.pins);
+  }
+  renderPanes();
+  if (state.live) refresh();
+}
+
+function renderOrdered(pane) {
+  pane.replaceChildren();
+  const heading = document.createElement("h2");
+  heading.textContent = "From your material";
+  pane.append(heading);
+  if (!state.steps.length) {
+    const note = document.createElement("p");
+    note.className = "pane-note";
+    note.textContent = "Add your notes. Ordered mode walks them from the first point to the last.";
+    pane.append(note);
+    return;
+  }
+  const index = clampIndex(state.stepIndex, state.steps.length);
+  const current = state.steps[index];
+  const next = state.steps[index + 1] || null;
+  const progress = document.createElement("p");
+  progress.className = "step-progress";
+  progress.textContent = `Step ${index + 1} of ${state.steps.length} · ${current.fileName}`;
+  const scroller = document.createElement("div");
+  scroller.className = "step-scroll";
+  pane.append(progress, scroller);
+
+  const currentCard = document.createElement("article");
+  currentCard.className = "step-card current";
+  const kicker = document.createElement("p");
+  kicker.className = "step-kicker";
+  kicker.textContent = "Current";
+  const title = document.createElement("h3");
+  title.className = "step-title";
+  title.textContent = current.title;
+  currentCard.append(kicker, title);
+  scroller.append(currentCard);
+  if (current.points.length) {
+    const list = document.createElement("ul");
+    list.className = "step-points";
+    for (const point of current.points) {
+      const item = document.createElement("li");
+      item.textContent = point;
+      list.append(item);
+    }
+    currentCard.append(list);
+  }
+
+  const upcoming = document.createElement("article");
+  upcoming.className = "step-card upcoming";
+  const nextKicker = document.createElement("p");
+  nextKicker.className = "step-kicker";
+  nextKicker.textContent = "Up next";
+  const nextTitle = document.createElement("h3");
+  nextTitle.className = "step-title";
+  nextTitle.textContent = next ? next.title : "That's the last point.";
+  upcoming.append(nextKicker, nextTitle);
+  if (next?.points?.[0]) {
+    const preview = document.createElement("p");
+    preview.className = "step-preview";
+    preview.textContent = next.points[0];
+    upcoming.append(preview);
+  }
+  scroller.append(upcoming);
+
+  const nav = document.createElement("div");
+  nav.className = "step-nav";
+  const prev = document.createElement("button");
+  prev.type = "button";
+  prev.id = "step-prev";
+  prev.textContent = "Prev";
+  prev.setAttribute("aria-label", "Previous point");
+  prev.disabled = index === 0;
+  prev.addEventListener("click", () => moveStep(-1));
+  const nextButton = document.createElement("button");
+  nextButton.type = "button";
+  nextButton.id = "step-next";
+  nextButton.textContent = "Next";
+  nextButton.setAttribute("aria-label", "Next point");
+  nextButton.disabled = !next;
+  nextButton.addEventListener("click", () => moveStep(1));
+  nav.append(prev, nextButton);
+  pane.append(nav);
+}
+
 function renderPanes() {
-  fillPane(
-    $("pane-material"),
-    "From your material",
-    state.materialStack,
-    "Add your notes, then start talking. Matches from those files show up here, with the file name.",
-  );
+  const material = $("pane-material");
+  if (state.promptMode === "ordered") {
+    renderOrdered(material);
+  } else {
+    fillPane(
+      material,
+      "From your material",
+      state.materialStack,
+      "Clues from your notes show up here as you talk, with the file name.",
+    );
+    const heading = material.querySelector("h2");
+    const kicker = document.createElement("p");
+    kicker.className = "pane-kicker";
+    kicker.textContent = "Matched to what you just said";
+    heading.after(kicker);
+  }
   fillPane(
     $("pane-suggestions"),
     "Grok suggestions",
     state.suggestionStack,
     "Grok's notes show up here after you start talking. They need an internet connection.",
   );
+  renderModeSwitch();
   renderChrome();
 }
 
@@ -256,12 +423,15 @@ function renderSources() {
 async function reload() {
   state.files = await listFiles(state.db, state.setId);
   state.chunks = await chunksForSet(state.db, state.setId);
-  const material = materialForTranscript({
-    index: buildIndex(state.chunks),
-    transcript: transcriptNow(),
-    prep: readPrep(),
-  });
-  state.materialStack = mergeStack(state.materialStack, material, state.pins);
+  syncSteps();
+  if (state.promptMode !== "ordered") {
+    const material = materialForTranscript({
+      index: buildIndex(state.chunks),
+      transcript: transcriptNow(),
+      prep: readPrep(),
+    });
+    state.materialStack = mergeStack(state.materialStack, material, state.pins);
+  }
   renderSources();
   renderPanes();
 }
@@ -278,12 +448,21 @@ function splitLayout() {
   return window.matchMedia("(min-width: 768px) and (min-height: 700px)").matches;
 }
 
+function suggestionSignature(transcript) {
+  if (state.promptMode === "ordered") return `ordered:${state.stepIndex}:${transcript}`;
+  return transcript;
+}
+
 async function refresh() {
   const prep = readPrep();
   const transcript = transcriptNow();
+  syncSteps();
+  if (state.promptMode === "ordered") followTalk();
   const index = buildIndex(state.chunks);
   const material = materialForTranscript({ index, transcript, prep });
-  state.materialStack = mergeStack(state.materialStack, material, state.pins);
+  if (state.promptMode !== "ordered") {
+    state.materialStack = mergeStack(state.materialStack, material, state.pins);
+  }
   if (!transcript) {
     if (!navigator.onLine) {
       state.suggestionError = "You're offline. Your notes still work. Grok suggestions need the internet.";
@@ -293,7 +472,7 @@ async function refresh() {
   }
   if (!navigator.onLine) {
     state.suggestionError = "You're offline. Your notes still work. Grok suggestions need the internet.";
-    rememberShown(material, []);
+    rememberShown(state.promptMode === "ordered" ? [] : material, []);
     renderPanes();
     saveSessionSoon();
     return;
@@ -304,7 +483,8 @@ async function refresh() {
     renderPanes();
     return;
   }
-  if (transcript === state.lastSig && state.suggestionStack.some((card) => !card.faded)) {
+  const signature = suggestionSignature(transcript);
+  if (signature === state.lastSig && state.suggestionStack.some((card) => !card.faded)) {
     renderPanes();
     return;
   }
@@ -319,10 +499,13 @@ async function refresh() {
       index,
       transcript,
       prep,
+      mode: state.promptMode,
+      steps: state.steps,
+      stepIndex: state.stepIndex,
     });
     const suggestions = await requestSuggestions(prepared.request, fetch, controller.signal);
     if (controller.signal.aborted) return;
-    state.lastSig = transcript;
+    state.lastSig = signature;
     state.hasShown = true;
     state.suggestionError = "";
     state.suggestionStack = mergeStack(state.suggestionStack, suggestions, state.pins);
@@ -366,6 +549,11 @@ const listener = createListener({
     state.session.segments.push({ text: clean, at: Date.now() });
     renderTranscript();
     saveSessionSoon();
+    if (state.promptMode === "ordered" && followTalk()) {
+      state.lastSig = "";
+      renderPanes();
+      refresh();
+    }
   },
   onInterim(text) {
     state.interim = text || "";
@@ -589,6 +777,8 @@ $("new-session").addEventListener("click", async () => {
   state.session = null;
   state.hasShown = false;
   state.lastSig = "";
+  state.stepIndex = 0;
+  state.stepHold = null;
   state.materialStack = [];
   state.suggestionStack = [];
   state.suggestionError = "";
@@ -707,6 +897,8 @@ window.__prompter = {
       files: state.files.map((file) => file.name),
       errors: state.errors.slice(),
       mode: state.mode,
+      promptMode: state.promptMode,
+      step: state.steps.length ? `Step ${state.stepIndex + 1} of ${state.steps.length}` : "",
       live: document.querySelector(".app").classList.contains("is-live"),
       alert: $("live-alert").textContent,
       listenLabel: $("listen").textContent,
@@ -714,8 +906,18 @@ window.__prompter = {
   },
 };
 
+for (const [id, mode] of [
+  ["mode-ordered", "ordered"],
+  ["mode-clues", "clues"],
+  ["live-mode-ordered", "ordered"],
+  ["live-mode-clues", "clues"],
+]) {
+  $(id).addEventListener("click", () => setPromptMode(mode));
+}
+
 async function init() {
   loadPrep();
+  state.promptMode = loadSettings(localStorage).promptMode;
   applySettingsToForm();
   if (!isStandalone() && localStorage.getItem("lp.installHint") !== "1") {
     $("install-hint").hidden = false;
