@@ -28,6 +28,13 @@ function frameUncompressed(bytes) {
   return out;
 }
 
+test("a snappy copy may overlap the bytes it is writing", () => {
+  // One literal "a", then a 2-byte-offset copy of length 3 at offset 1.
+  // The copy has to read bytes it just wrote, or the result is not "aaaa".
+  const expanded = decompressRaw(Uint8Array.from([0x04, 0x00, 0x61, 0x0a, 0x01, 0x00]));
+  assert.equal(new TextDecoder().decode(expanded), "aaaa");
+});
+
 test("raw snappy expands a literal and a back-reference", () => {
   const hello = decompressRaw(Uint8Array.from([0x0b, 0x28, ..."hello world".split("").map((char) => char.charCodeAt(0))]));
   assert.equal(new TextDecoder().decode(hello), "hello world");
@@ -42,6 +49,25 @@ test("framed snappy checks the checksum and returns the payload", () => {
   assert.equal(new TextDecoder().decode(payloads[0]), "Riverside tie");
   framed[14] ^= 0xff;
   assert.throws(() => decodeSnappyFrames(framed), /checksum/);
+});
+
+test("Apple iWork chunks are a type byte plus a 3-byte length", () => {
+  const first = new TextEncoder().encode("first chunk");
+  const second = new TextEncoder().encode("second chunk");
+  const compressed = literalBlock(first);
+  const iwa = new Uint8Array(4 + compressed.length + 4 + second.length);
+  iwa[0] = 0x00;
+  iwa[1] = compressed.length & 0xff;
+  iwa[2] = (compressed.length >> 8) & 0xff;
+  iwa.set(compressed, 4);
+  const next = 4 + compressed.length;
+  iwa[next] = 0x01;
+  iwa[next + 1] = second.length & 0xff;
+  iwa.set(second, next + 4);
+  const payloads = readIwaPayloads(iwa);
+  assert.equal(payloads.length, 2);
+  assert.equal(new TextDecoder().decode(payloads[0]), "first chunk");
+  assert.equal(new TextDecoder().decode(payloads[1]), "second chunk");
 });
 
 test("iWork chunks are length-prefixed raw snappy blocks", () => {

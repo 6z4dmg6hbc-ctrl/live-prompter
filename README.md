@@ -16,7 +16,7 @@ Use **Safari**. Chrome on the iPhone cannot add this kind of Home Screen app.
 3. Tap **Add to Home Screen**.
 4. Leave **Open as Web App** on.
 5. Tap **Add**.
-6. Open **Live Prompter** from the new Home Screen icon, not from a bookmark in Safari.
+6. Open **Live Prompter** from the new Home Screen icon, not from a bookmark in Safari. When a new version is published, the icon checks for it and reloads.
 
 The first time you open the page in a Safari tab, it shows those same steps. Close that note once the icon is on your Home Screen.
 
@@ -42,7 +42,7 @@ Suggestions need a key from xAI. The key is typed into the phone and saved only 
 1. Type the **goal** and the **audience**. Example: goal "Decide the Riverside outage window", audience "Ops managers".
 2. Under the document line, tap **Choose files**. Pick the notes from the Files app. iCloud Drive, OneDrive, and Google Drive show up there when those apps are installed.
 3. Safari cannot take a whole folder. Select the files you want. You can select more than one.
-4. PDF, Word, PowerPoint, Pages, Keynote, Numbers, Excel, text, Markdown, CSV, RTF, and HTML work. The Files list does not grey files out. If a file has no text Live Prompter can read, it still stays in the set and says to export it as PDF or Word. An older `.doc` or `.ppt` file is one of those.
+4. PDF, Word, PowerPoint, Pages, Keynote, Numbers, Excel, text, Markdown, CSV, RTF, and HTML work. Pages, Keynote, and Numbers files saved on a Mac, iPhone, or iPad are read on the phone. The Files list does not grey files out. If a file has no text Live Prompter can read, it still stays in the set and says to export it as PDF or Word. An older `.doc` or `.ppt` file is one of those.
 5. Or paste a note into the box and tap **Add pasted note**.
 6. Name a set (for example "September outage") and tap **New set** when the next meeting should not use this meeting's files. **Remove** drops one file. **Delete this set** drops the set.
 
