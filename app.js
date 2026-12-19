@@ -1,7 +1,7 @@
-import { cardId, kindLabel, mergeStack, suggestionDelayMs } from "./lib/cards.js";
+import { cardId, kindLabel, mergeClueStack, mergeStack, suggestionDelayMs } from "./lib/cards.js";
 import { createSet, deleteSet, listFiles, listSets, openDb, saveSession } from "./lib/db.js";
 import { chunksForSet, ingestBytes, removeStoredFile } from "./lib/library.js";
-import { buildIndex, materialForTranscript } from "./lib/retrieve.js";
+import { buildIndex, clueResults, materialForTranscript } from "./lib/retrieve.js";
 import {
   advanceOrdered,
   applyManualStep,
@@ -47,6 +47,8 @@ const state = {
   stepHold: null,
   orderedRemainingMs: null,
   orderedClock: 0,
+  clueQuery: "",
+  clueTimer: 0,
   saveTimer: 0,
 };
 
@@ -149,6 +151,26 @@ function renderChrome() {
   $("status").textContent = state.statusText || "";
 }
 
+function fillHighlighted(node, text, matches) {
+  const words = (matches || []).filter(Boolean);
+  if (!words.length) {
+    node.textContent = text;
+    return;
+  }
+  const pattern = new RegExp(`\\b(${words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "gi");
+  const source = String(text || "");
+  let last = 0;
+  for (const match of source.matchAll(pattern)) {
+    if (match.index > last) node.append(source.slice(last, match.index));
+    const mark = document.createElement("mark");
+    mark.className = "hit";
+    mark.textContent = match[0];
+    node.append(mark);
+    last = match.index + match[0].length;
+  }
+  if (last < source.length) node.append(source.slice(last));
+}
+
 function renderCard(card) {
   const article = document.createElement("article");
   article.className = `card ${card.kind}${card.faded ? " faded" : ""}${card.fresh ? " fresh" : ""}`;
@@ -172,7 +194,7 @@ function renderCard(card) {
   head.append(kind, pin);
   const body = document.createElement("p");
   body.className = "card-text";
-  body.textContent = card.text;
+  fillHighlighted(body, card.text, card.matches);
   article.append(head, body);
   if (card.fileName) {
     const source = document.createElement("p");
@@ -234,6 +256,108 @@ function renderAdvanceSettings() {
   $("ordered-seconds-value").textContent = `${settings.orderedSeconds}s`;
   $("mode-ordered").setAttribute("aria-checked", String(state.promptMode === "ordered"));
   $("mode-clues").setAttribute("aria-checked", String(state.promptMode !== "ordered"));
+  $("clues-settings").hidden = !visibility.cluesSettings;
+  $("clues-auto").checked = settings.cluesAutoSearch !== false;
+  $("clues-focus-said").setAttribute("aria-checked", String(settings.cluesFocus === "said"));
+  $("clues-focus-context").setAttribute("aria-checked", String(settings.cluesFocus !== "said"));
+}
+
+function clueSignature(cards) {
+  return (cards || []).map((card) => `${card.id || cardId(card)}:${(card.matches || []).join(",")}`).join("|");
+}
+
+function applyClueResults() {
+  const settings = loadSettings(localStorage);
+  const incoming = clueResults({
+    index: buildIndex(state.chunks),
+    transcript: transcriptNow(),
+    query: state.clueQuery,
+    autoSearch: settings.cluesAutoSearch !== false,
+    focus: settings.cluesFocus,
+    previous: state.materialStack,
+    prep: readPrep(),
+  });
+  state.materialStack = mergeClueStack(state.materialStack, incoming, state.pins);
+}
+
+function scheduleClueSearch(delay = 280) {
+  if (state.promptMode === "ordered") return;
+  clearTimeout(state.clueTimer);
+  state.clueTimer = setTimeout(() => {
+    const before = clueSignature(state.materialStack);
+    applyClueResults();
+    if (clueSignature(state.materialStack) !== before) renderPanes();
+  }, delay);
+}
+
+function clueSearchBar() {
+  let bar = document.getElementById("clue-search");
+  if (bar) return bar;
+  bar = document.createElement("div");
+  bar.id = "clue-search";
+  bar.className = "clue-search";
+  const input = document.createElement("input");
+  input.id = "clue-query";
+  input.type = "text";
+  input.placeholder = "Search your notes";
+  input.autocomplete = "off";
+  input.enterKeyHint = "search";
+  input.setAttribute("aria-label", "Search your notes");
+  input.value = state.clueQuery;
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.id = "clue-clear";
+  clear.setAttribute("aria-label", "Clear search");
+  clear.textContent = "×";
+  input.addEventListener("input", () => {
+    state.clueQuery = input.value;
+    applyClueResults();
+    renderPanes();
+  });
+  clear.addEventListener("click", () => {
+    state.clueQuery = "";
+    input.value = "";
+    applyClueResults();
+    renderPanes();
+    input.focus();
+  });
+  bar.append(input, clear);
+  return bar;
+}
+
+function renderClues(pane) {
+  const bar = clueSearchBar();
+  const input = bar.querySelector("input");
+  const focused = document.activeElement === input;
+  const start = input.selectionStart;
+  const end = input.selectionEnd;
+  pane.replaceChildren();
+  const heading = document.createElement("h2");
+  heading.textContent = "From your material";
+  const kicker = document.createElement("p");
+  kicker.className = "pane-kicker";
+  kicker.textContent = state.clueQuery.trim() ? "Search results" : "Matched to what you just said";
+  pane.append(heading, bar, kicker);
+  if (!state.materialStack.length) {
+    const note = document.createElement("p");
+    note.className = "pane-note";
+    const settings = loadSettings(localStorage);
+    note.textContent = state.clueQuery.trim()
+      ? "No notes match that search."
+      : settings.cluesAutoSearch === false
+        ? "Auto-search is off. Type to search your notes."
+        : "Clues from your notes show up here as you talk, with the file name.";
+    pane.append(note);
+  } else {
+    const stack = document.createElement("div");
+    stack.className = "stack";
+    for (const card of state.materialStack) stack.append(renderCard(card));
+    pane.append(stack);
+  }
+  if (focused) {
+    input.focus();
+    if (start != null && end != null) input.setSelectionRange(start, end);
+  }
 }
 
 function armOrderedClock() {
@@ -319,12 +443,7 @@ function setPromptMode(mode) {
     syncSteps();
     followTalk();
   } else {
-    const material = materialForTranscript({
-      index: buildIndex(state.chunks),
-      transcript: transcriptNow(),
-      prep: readPrep(),
-    });
-    state.materialStack = mergeStack(state.materialStack, material, state.pins);
+    applyClueResults();
   }
   armOrderedClock();
   renderPanes();
@@ -420,17 +539,7 @@ function renderPanes() {
   if (state.promptMode === "ordered") {
     renderOrdered(material);
   } else {
-    fillPane(
-      material,
-      "From your material",
-      state.materialStack,
-      "Clues from your notes show up here as you talk, with the file name.",
-    );
-    const heading = material.querySelector("h2");
-    const kicker = document.createElement("p");
-    kicker.className = "pane-kicker";
-    kicker.textContent = "Matched to what you just said";
-    heading.after(kicker);
+    renderClues(material);
   }
   fillPane(
     $("pane-suggestions"),
@@ -489,14 +598,7 @@ async function reload() {
   state.files = await listFiles(state.db, state.setId);
   state.chunks = await chunksForSet(state.db, state.setId);
   syncSteps();
-  if (state.promptMode !== "ordered") {
-    const material = materialForTranscript({
-      index: buildIndex(state.chunks),
-      transcript: transcriptNow(),
-      prep: readPrep(),
-    });
-    state.materialStack = mergeStack(state.materialStack, material, state.pins);
-  }
+  if (state.promptMode !== "ordered") applyClueResults();
   renderSources();
   renderPanes();
 }
@@ -524,10 +626,13 @@ async function refresh() {
   syncSteps();
   if (state.promptMode === "ordered") followTalk();
   const index = buildIndex(state.chunks);
-  const material = materialForTranscript({ index, transcript, prep });
-  if (state.promptMode !== "ordered") {
-    state.materialStack = mergeStack(state.materialStack, material, state.pins);
-  }
+  const material = materialForTranscript({
+    index,
+    transcript,
+    prep,
+    focus: loadSettings(localStorage).cluesFocus,
+  });
+  if (state.promptMode !== "ordered") applyClueResults();
   if (!transcript) {
     if (!navigator.onLine) {
       state.suggestionError = "You're offline. Your notes still work. Grok suggestions need the internet.";
@@ -618,11 +723,14 @@ const listener = createListener({
       state.lastSig = "";
       renderPanes();
       refresh();
+    } else {
+      scheduleClueSearch(0);
     }
   },
   onInterim(text) {
     state.interim = text || "";
     renderTranscript();
+    scheduleClueSearch(280);
   },
   onMode(mode) {
     state.mode = mode;
@@ -850,6 +958,8 @@ $("new-session").addEventListener("click", async () => {
   clearInterval(state.orderedClock);
   state.orderedClock = 0;
   state.materialStack = [];
+  state.clueQuery = "";
+  clearTimeout(state.clueTimer);
   state.suggestionStack = [];
   state.suggestionError = "";
   state.live = false;
@@ -993,6 +1103,24 @@ $("advance-timed").addEventListener("click", () => {
   const settings = saveSettings(localStorage, { orderedAdvance: "timed" });
   state.orderedRemainingMs = settings.orderedSeconds * 1000;
   armOrderedClock();
+  renderPanes();
+});
+
+$("clues-auto").addEventListener("change", () => {
+  saveSettings(localStorage, { cluesAutoSearch: $("clues-auto").checked });
+  applyClueResults();
+  renderPanes();
+});
+
+$("clues-focus-said").addEventListener("click", () => {
+  saveSettings(localStorage, { cluesFocus: "said" });
+  applyClueResults();
+  renderPanes();
+});
+
+$("clues-focus-context").addEventListener("click", () => {
+  saveSettings(localStorage, { cluesFocus: "context" });
+  applyClueResults();
   renderPanes();
 });
 

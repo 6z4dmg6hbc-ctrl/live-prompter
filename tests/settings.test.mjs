@@ -10,6 +10,11 @@ test("settings live in one localStorage value and default to Grok", () => {
   assert.equal(loadSettings(storage).promptMode, "clues");
   assert.equal(loadSettings(storage).orderedAdvance, "speak");
   assert.equal(loadSettings(storage).orderedSeconds, 45);
+  assert.equal(loadSettings(storage).cluesAutoSearch, true);
+  assert.equal(loadSettings(storage).cluesFocus, "context");
+  saveSettings(storage, { cluesAutoSearch: false, cluesFocus: "said" });
+  assert.equal(loadSettings(storage).cluesAutoSearch, false);
+  assert.equal(loadSettings(storage).cluesFocus, "said");
   saveSettings(storage, { promptMode: "ordered", orderedAdvance: "timed", orderedSeconds: 10 });
   assert.equal(loadSettings(storage).promptMode, "ordered");
   assert.equal(loadSettings(storage).orderedAdvance, "timed");

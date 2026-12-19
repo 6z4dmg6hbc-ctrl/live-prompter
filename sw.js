@@ -2,7 +2,7 @@
  * Precache the app shell. Bump CACHE_VERSION when any cached file changes
  * so installed copies drop the old cache and pick up the new files.
  */
-const CACHE_VERSION = "live-prompter-v5";
+const CACHE_VERSION = "live-prompter-v6";
 
 const ASSETS = [
   "./",

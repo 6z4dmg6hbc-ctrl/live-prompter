@@ -104,6 +104,16 @@
         </button>
       </div>
       <p class="hint mode-hint">Ordered walks your notes from the first point to the last. Clues pulls whatever matches what you are saying. Pick one here. The live screen shows only that mode.</p>
+      <div id="clues-settings" class="clues-settings">
+        <label class="clue-toggle">
+          <input id="clues-auto" type="checkbox" checked>
+          <span>Auto-search as I speak</span>
+        </label>
+        <div class="advance-choice" role="radiogroup" aria-label="Clues focus">
+          <button type="button" id="clues-focus-said" role="radio" aria-checked="false">Just what I said</button>
+          <button type="button" id="clues-focus-context" role="radio" aria-checked="true">Recent context</button>
+        </div>
+      </div>
       <div id="ordered-settings" class="ordered-settings" hidden>
         <div class="advance-choice" role="radiogroup" aria-label="How Ordered advances">
           <button type="button" id="advance-speak" role="radio" aria-checked="true">Wait until I speak through it</button>

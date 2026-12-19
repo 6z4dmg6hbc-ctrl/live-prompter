@@ -332,7 +332,60 @@ textarea { min-height: 76px; resize: vertical; }
 
 .mode-hint { margin-top: 0; }
 
-.ordered-settings { margin: 0 16px 12px; }
+.ordered-settings, .clues-settings { margin: 0 16px 12px; }
+
+.clue-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.clue-toggle input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--amber);
+}
+
+.clue-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  flex: 0 0 auto;
+}
+
+.clue-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  padding: 8px 12px;
+  font-size: 16px;
+}
+
+.clue-search button {
+  width: 40px;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.card-text mark.hit {
+  background: rgba(232, 176, 74, 0.32);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
 
 .advance-choice {
   display: grid;
@@ -503,7 +556,7 @@ textarea { min-height: 76px; resize: vertical; }
   overflow-wrap: anywhere;
 }
 
-.source { margin: 0; font-size: 14px; }
+.source { margin: 0; font-size: 14px; color: #e4d3b0; }
 
 .pane-note {
   margin: 0;

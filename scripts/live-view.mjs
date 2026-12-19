@@ -115,6 +115,7 @@ async function chooseOrdered(page, advance) {
     return snap.promptMode === "ordered"
       && snap.live
       && !liveToggle
+      && !document.querySelector("#clue-query")
       && /Step \d+ of \d+/.test(snap.material)
       && /up next/i.test(snap.material)
       && /current/i.test(snap.material);
@@ -225,6 +226,18 @@ async function main() {
       throw new Error(`Safe area was not applied: ${iphone.paddingTop} ${iphone.paddingBottom}`);
     }
     if (await page.locator(".live-mode").count()) throw new Error("The live screen still has a mode toggle");
+    const clueUi = await page.evaluate(() => ({
+      search: Boolean(document.querySelector("#clue-query")),
+      hits: document.querySelectorAll("#pane-material mark.hit").length,
+      source: document.querySelector("#pane-material .source")?.textContent || "",
+    }));
+    if (!clueUi.search) throw new Error("Clues search bar was missing");
+    if (clueUi.hits < 1) throw new Error("Clue cards did not highlight the matched words");
+    if (!/loading-notes|talk-outline|figures/.test(clueUi.source)) throw new Error(`Clue source was unclear: ${clueUi.source}`);
+    await page.fill("#clue-query", "spare transformer");
+    await page.waitForFunction(() => /spare transformer/i.test(window.__prompter.snapshot().material));
+    await page.click("#clue-clear");
+    await page.waitForFunction(() => document.querySelector("#clue-query").value === "" && /112 MVA|Riverside/.test(window.__prompter.snapshot().material));
     const materialShot = await saveShot(page, "iphone-live-material.png");
     const cluesShot = await saveShot(page, "iphone-live-clues.png");
     const heard = await page.locator("#transcript-final").innerText();
@@ -265,6 +278,11 @@ async function main() {
       throw new Error(`iPad portrait was not side by side: ${JSON.stringify(portrait)}`);
     }
     const portraitShot = await saveShot(pad, "ipad-live-portrait.png");
+    const padClues = await pad.evaluate(() => ({
+      search: Boolean(document.querySelector("#clue-query")),
+      hits: document.querySelectorAll("#pane-material mark.hit").length,
+    }));
+    if (!padClues.search || padClues.hits < 1) throw new Error(`iPad clues were missing search or highlights: ${JSON.stringify(padClues)}`);
     const ipadCluesShot = await saveShot(pad, "ipad-live-clues.png");
     const landscape = devices["iPad Pro 11 landscape"] || {
       viewport: { width: 1194, height: 834 },
