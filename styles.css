@@ -489,6 +489,14 @@ textarea.is-expanded { resize: none; }
   color: var(--clues-text);
 }
 
+.speech-language { margin: 0 0 10px; }
+
+.speech-language button[aria-checked="true"] {
+  background: #fff4dc;
+  border-color: var(--ordered-line);
+  color: var(--text);
+}
+
 .clues-settings .clue-toggle input { accent-color: var(--clues-line); }
 
 .clue-toggle {
@@ -823,13 +831,15 @@ textarea.is-expanded { resize: none; }
 }
 
 .listen {
-  flex: 1 0 100%;
-  min-height: 64px;
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 44px;
+  padding: 0 16px;
   border: 0;
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--amber);
   color: var(--amber-ink);
-  font-size: 22px;
+  font-size: 17px;
   font-weight: 800;
 }
 
@@ -912,7 +922,8 @@ textarea.is-expanded { resize: none; }
 .app.is-live .listen {
   grid-area: stop;
   flex: none;
-  width: 100%;
+  width: auto;
+  justify-self: start;
 }
 
 .app.is-live #open-prompts { display: none; }
@@ -937,8 +948,8 @@ textarea.is-expanded { resize: none; }
 }
 
 .app.is-live .listen {
-  min-height: 56px;
-  font-size: 22px;
+  min-height: 44px;
+  font-size: 17px;
 }
 
 @media (max-width: 699px) and (orientation: portrait) {
@@ -1002,7 +1013,7 @@ textarea.is-expanded { resize: none; }
   .source { font-size: 12px; }
   .pin { min-height: 28px; }
   .app.is-live .controls { padding: 4px 12px 6px; }
-  .app.is-live .listen { min-height: 44px; font-size: 18px; }
+  .app.is-live .listen { min-height: 44px; font-size: 16px; width: auto; }
 }
 
 @media (min-width: 768px) and (min-height: 700px) {
@@ -1016,7 +1027,7 @@ textarea.is-expanded { resize: none; }
   .step-title { font-size: 28px; }
   .step-card.upcoming .step-title { font-size: 22px; }
   .step-points li { font-size: 22px; }
-  .listen { flex: 0 0 240px; }
+  .listen { flex: 0 0 auto; width: auto; }
   #open-prompts { flex: 1 1 260px; }
   .controls { flex-wrap: wrap; }
 }

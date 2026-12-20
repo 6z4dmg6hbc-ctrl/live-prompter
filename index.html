@@ -233,6 +233,13 @@
             <span class="chevron" aria-hidden="true"></span>
           </button>
           <div id="speech-body" class="setup-body">
+          <p class="eyebrow">Language</p>
+          <div class="advance-choice speech-language" role="radiogroup" aria-label="Language">
+            <button type="button" id="speech-lang-en" role="radio" aria-checked="true">English</button>
+            <button type="button" id="speech-lang-ru" role="radio" aria-checked="false">Russian</button>
+            <button type="button" id="speech-lang-both" role="radio" aria-checked="false">English + Russian</button>
+          </div>
+          <p id="speech-lang-note" class="hint" hidden>iPhone and iPad listen in one language at a time. English + Russian switches between English and Russian and keeps what you already said. A short phrase in the other language can be missed until listening switches.</p>
           <p class="hint">Live captions use the phone's dictation. These fields are only for clip transcription when captions are unavailable. The key stays on this device.</p>
           <div class="card-form">
             <label class="field">

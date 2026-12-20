@@ -28,6 +28,8 @@ Setup is grouped as Session, Ordered, Clues, Listening & speech, and Session act
 
 Under Clues, **Fine-tune Clues** changes how spoken words pull notes. The defaults match the earlier Clues behavior. **Reset Clues tuning to defaults** puts those controls back.
 
+Under **Listening & speech**, **Language** can be English, Russian, or English + Russian. The screen stays in English. English is the default. Russian notes and Russian speech work when Russian is selected. English + Russian listens in one language at a time and switches between them. iPhone and iPad cannot listen to both languages at the same moment, so a short phrase in the language it is not listening for can be missed until listening switches. The transcript stays.
+
 1. Type the **goal** and the **audience**. Example: goal "Decide the Riverside outage window", audience "Ops managers".
 2. Under **Ordered material**, tap **Add documents**. Pick the notes from the Files app. iCloud Drive, OneDrive, and Google Drive show up there when those apps are installed.
 3. Safari cannot take a whole folder. Select the files you want. You can select more than one.
@@ -38,7 +40,7 @@ Under Clues, **Fine-tune Clues** changes how spoken words pull notes. The defaul
 
 ## During the meeting
 
-Tap the big **Start listening** button. The setup screen steps aside. What you are saying, Ordered, and Clues fill the screen. **Open prompts without listening** opens the same panes and does not turn the microphone on. **Setup** brings the goal, audience, and documents back. **Back to prompts** returns to the panes. **Stop** turns the microphone off and leaves the panes up. **Start listening** turns it back on without losing the Ordered step or the Clues on screen.
+Tap **Start listening**. The setup screen steps aside. What you are saying, Ordered, and Clues fill the screen. **Open prompts without listening** opens the same panes and does not turn the microphone on. **Setup** brings the goal, audience, and documents back. **Back to prompts** returns to the panes. **Stop** turns the microphone off and leaves the panes up. **Start listening** turns it back on without losing the Ordered step or the Clues on screen.
 
 With listening off, Ordered moves with Prev and Next. If Ordered is set to Timed, the timer still advances. Speak-through waits until listening is on, and the Ordered pane says to use Prev or Next. Clues uses the search box: type a topic and the matching notes appear. The Hearing strip says **Listening off** and has its own **Start listening** button.
 

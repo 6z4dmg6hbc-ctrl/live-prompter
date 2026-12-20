@@ -170,7 +170,10 @@ function fillHighlighted(node, text, matches) {
     node.textContent = text;
     return;
   }
-  const pattern = new RegExp(`\\b(${words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "gi");
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}])(${words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[её]/gi, "[еёЕЁ]")).join("|")})(?![\\p{L}\\p{N}])`,
+    "giu",
+  );
   const source = String(text || "");
   let last = 0;
   for (const match of source.matchAll(pattern)) {
@@ -270,6 +273,15 @@ function renderClueTuning(settings) {
   $("clues-older-weight").value = String(settings.cluesOlderWeight);
   $("clues-older-weight-value").textContent = settings.cluesOlderWeight.toFixed(2);
   $("clues-older-field").hidden = settings.cluesFocus === "said";
+  renderSpeechLanguage(settings);
+}
+
+function renderSpeechLanguage(settings = loadSettings(localStorage)) {
+  const language = settings.speechLanguage === "ru" || settings.speechLanguage === "both" ? settings.speechLanguage : "en";
+  $("speech-lang-en").setAttribute("aria-checked", String(language === "en"));
+  $("speech-lang-ru").setAttribute("aria-checked", String(language === "ru"));
+  $("speech-lang-both").setAttribute("aria-checked", String(language === "both"));
+  $("speech-lang-note").hidden = language !== "both";
 }
 
 function applyCollapsedSections(settings = loadSettings(localStorage)) {
@@ -695,6 +707,8 @@ const listener = createListener({
       setStatus("Live captions aren't available in this window. Tap Start listening again to record short clips.");
     } else if (code === "not-allowed" || code === "service-not-allowed") {
       setStatus("Speech recognition was blocked. Check that Dictation or Siri is on, or add a transcription address.");
+    } else if (code === "russian-unavailable") {
+      setStatus("This phone could not start Russian listening, so English + Russian is listening in English.");
     }
   },
 });
@@ -704,6 +718,13 @@ function applySettingsToForm() {
   $("stt-base-url").value = settings.sttBaseUrl;
   $("stt-key").value = settings.sttApiKey;
   $("stt-model").value = settings.sttModel;
+  renderSpeechLanguage(settings);
+}
+
+function chooseSpeechLanguage(language) {
+  saveSettings(localStorage, { speechLanguage: language });
+  renderSpeechLanguage();
+  listener.syncLanguage();
 }
 
 function collectSettings() {
@@ -1086,6 +1107,10 @@ $("open-settings").addEventListener("click", () => {
 for (const id of ["stt-base-url", "stt-key", "stt-model"]) {
   $(id).addEventListener("change", collectSettings);
 }
+
+$("speech-lang-en").addEventListener("click", () => chooseSpeechLanguage("en"));
+$("speech-lang-ru").addEventListener("click", () => chooseSpeechLanguage("ru"));
+$("speech-lang-both").addEventListener("click", () => chooseSpeechLanguage("both"));
 
 $("open-setup").addEventListener("click", () => {
   state.setupOpen = true;

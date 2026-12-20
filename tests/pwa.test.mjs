@@ -99,7 +99,9 @@ test("service worker precaches the shell and never caches API calls", () => {
   assert.match(app, /wakeLock/);
   assert.match(app, /navigator\.share/);
   assert.doesNotMatch(html, /(?:href|src)="\//);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v11"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v12"/);
+  assert.match(html, /id="speech-lang-both"/);
+  assert.match(html, /English \+ Russian/);
   assert.match(html, /class="setup-toggle"/);
   assert.match(html, /id="clues-tune"/);
   assert.match(html, /Reset Clues tuning to defaults/);
