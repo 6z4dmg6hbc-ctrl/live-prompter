@@ -7,7 +7,21 @@
   --line: rgba(244, 241, 234, 0.12);
   --amber: #e0a84a;
   --amber-ink: #1a1408;
-  --material: #241c12;
+  --material: #3a2c18;
+  --hearing-panel: #1c2422;
+  --hearing-line: #9eb0a8;
+  --hearing-label: #d5e0db;
+  --ordered-panel: #2a2116;
+  --ordered-line: #e0a84a;
+  --ordered-label: #f0c56d;
+  --ordered-text: #f7f1e4;
+  --ordered-muted: #e0d2b4;
+  --clues-panel: #10262c;
+  --clues-line: #3ec4d0;
+  --clues-label: #7ee0ea;
+  --clues-text: #eef7f8;
+  --clues-muted: #c5dde0;
+  --clues-card: #16343c;
   --blue: #8eb6ff;
   --warning: #ff7b72;
   --pause: #c4524a;
@@ -189,7 +203,21 @@ input, select, textarea {
   min-height: 44px;
 }
 
-textarea { min-height: 76px; resize: vertical; }
+textarea {
+  min-height: 76px;
+  resize: vertical;
+  overflow: auto;
+}
+
+.paste-box {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.paste-toggle { justify-self: start; }
+
+textarea.is-expanded { resize: none; }
 
 .prep {
   display: grid;
@@ -201,7 +229,8 @@ textarea { min-height: 76px; resize: vertical; }
 .sources {
   margin: 0 16px 8px;
   border-top: 1px solid var(--line);
-  padding-top: 8px;
+  padding: 8px 12px 12px;
+  border-radius: 14px;
 }
 
 .sources summary {
@@ -265,8 +294,33 @@ textarea { min-height: 76px; resize: vertical; }
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding-bottom: 8px;
+  padding: 6px 8px 8px;
+  border-radius: 14px;
+  border-left: 4px solid transparent;
 }
+
+#pane-ordered {
+  overflow: hidden;
+  background: var(--ordered-panel);
+  border-left-color: var(--ordered-line);
+  color: var(--ordered-text);
+}
+
+#pane-clues {
+  background: var(--clues-panel);
+  border-left-color: var(--clues-line);
+  color: var(--clues-text);
+}
+
+#pane-ordered h2 { color: var(--ordered-label); }
+#pane-clues h2 { color: var(--clues-label); }
+#pane-ordered .pane-note,
+#pane-ordered .step-indicator,
+#pane-ordered .step-kicker,
+#pane-ordered .step-preview { color: var(--ordered-muted); }
+#pane-clues .pane-note,
+#pane-clues .pane-kicker,
+#pane-clues .source { color: var(--clues-muted); }
 
 .clues-material-choice {
   display: grid;
@@ -301,7 +355,72 @@ textarea { min-height: 76px; resize: vertical; }
 
 .mode-hint { margin: 0 16px 8px; }
 
-.ordered-settings, .clues-settings { margin: 0 16px 12px; }
+.ordered-settings, .clues-settings {
+  margin: 0 16px 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border-left: 4px solid transparent;
+}
+
+.ordered-settings,
+#ordered-sources {
+  background: var(--ordered-panel);
+  border-left: 4px solid var(--ordered-line);
+}
+
+.ordered-settings { color: var(--ordered-text); }
+.clues-settings { color: var(--clues-text); }
+.ordered-settings .eyebrow,
+.clues-settings .eyebrow,
+.clues-material-choice .eyebrow { margin: 0 0 8px; }
+.ordered-settings .eyebrow { color: var(--ordered-label); }
+.clues-settings .eyebrow,
+.clues-material-choice .eyebrow { color: var(--clues-label); }
+.ordered-settings .hint { color: var(--ordered-muted); }
+.clues-material-choice button { color: var(--clues-muted); }
+
+.clues-settings,
+.clues-material-choice,
+#clues-sources {
+  background: var(--clues-panel);
+  border-left: 4px solid var(--clues-line);
+  border-radius: 14px;
+}
+
+.clues-material-choice { padding: 10px 12px; }
+
+#ordered-sources summary { color: var(--ordered-label); }
+#clues-sources summary { color: var(--clues-label); }
+#ordered-sources .hint,
+#ordered-sources .field span { color: var(--ordered-muted); }
+#clues-sources .hint,
+#clues-sources .field span,
+.clues-settings .clue-toggle { color: var(--clues-muted); }
+
+#ordered-sources .file-picker {
+  background: var(--ordered-line);
+  color: var(--amber-ink);
+}
+
+#clues-sources .file-picker {
+  background: var(--clues-line);
+  color: #062226;
+}
+
+.ordered-settings .advance-choice button[aria-checked="true"] {
+  background: #3a2c18;
+  border-color: var(--ordered-line);
+  color: var(--ordered-text);
+}
+
+.clues-settings .advance-choice button[aria-checked="true"],
+.clues-material-choice button[aria-checked="true"] {
+  background: #16343c;
+  border-color: var(--clues-line);
+  color: var(--clues-text);
+}
+
+.clues-settings .clue-toggle input { accent-color: var(--clues-line); }
 
 .clue-toggle {
   display: flex;
@@ -350,10 +469,10 @@ textarea { min-height: 76px; resize: vertical; }
 }
 
 .card-text mark.hit {
-  background: rgba(232, 176, 74, 0.32);
-  color: inherit;
+  background: #7ee0ea;
+  color: #062226;
   border-radius: 3px;
-  padding: 0 1px;
+  padding: 0 2px;
 }
 
 .advance-choice {
@@ -408,12 +527,12 @@ textarea { min-height: 76px; resize: vertical; }
 
 .step-card.current {
   background: var(--material);
-  border-left: 4px solid var(--amber);
+  border-left: 4px solid var(--ordered-line);
 }
 
 .step-card.upcoming {
-  background: transparent;
-  border: 1px solid var(--line);
+  background: #231c12;
+  border: 1px solid rgba(224, 168, 74, 0.45);
 }
 
 .step-kicker {
@@ -454,16 +573,20 @@ textarea { min-height: 76px; resize: vertical; }
 }
 
 .step-scroll {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   overflow: auto;
+  padding-bottom: 4px;
 }
 
 .step-nav {
   display: flex;
   gap: 8px;
   flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
   padding-top: 4px;
+  background: var(--ordered-panel);
 }
 
 .step-nav button {
@@ -480,10 +603,44 @@ textarea { min-height: 76px; resize: vertical; }
 .stack { display: flex; flex-direction: column; gap: 10px; }
 
 .card {
-  border-left: 4px solid var(--amber);
-  background: var(--material);
+  border-left: 4px solid var(--clues-line);
+  background: var(--clues-card);
   border-radius: 14px;
   padding: 12px 14px;
+}
+
+.card .kind {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(126, 224, 234, 0.14);
+  color: var(--clues-label);
+}
+
+.card.figure { border-left-color: #f0c56d; }
+.card.figure .kind { background: rgba(240, 197, 109, 0.16); color: #f0c56d; }
+
+.card.quote { border-left-color: #d7c4ff; }
+.card.quote .kind { background: rgba(215, 196, 255, 0.16); color: #d7c4ff; }
+
+.card.talking_point { border-left-color: #7ee0ea; }
+.card.talking_point .kind { background: rgba(126, 224, 234, 0.16); color: #7ee0ea; }
+
+.card.reminder { border-left-color: #ffb4a8; }
+.card.reminder .kind { background: rgba(255, 180, 168, 0.16); color: #ffb4a8; }
+
+.card.fact { border-left-color: #b7dce0; }
+.card.fact .kind { color: #b7dce0; }
+
+.card.pinned {
+  outline: 1px solid rgba(238, 247, 248, 0.55);
+}
+
+.card.pinned .pin {
+  background: rgba(238, 247, 248, 0.12);
+  color: #eef7f8;
 }
 
 .card.warning { border-left-color: var(--warning); }
@@ -509,7 +666,7 @@ textarea { min-height: 76px; resize: vertical; }
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--amber);
+  color: var(--clues-label);
   font-weight: 700;
 }
 
@@ -520,7 +677,7 @@ textarea { min-height: 76px; resize: vertical; }
   overflow-wrap: anywhere;
 }
 
-.source { margin: 0; font-size: 14px; color: #e4d3b0; }
+.source { margin: 0; font-size: 14px; color: #b7dce0; }
 
 .pane-note {
   margin: 0;
@@ -530,11 +687,15 @@ textarea { min-height: 76px; resize: vertical; }
 
 .transcript {
   margin: 8px 16px 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+  border-radius: 14px;
+  border-left: 4px solid var(--hearing-line);
+  background: var(--hearing-panel);
   max-height: 5.6em;
   overflow: hidden;
 }
+
+.transcript .eyebrow { color: var(--hearing-label); }
 
 .transcript p { margin: 0; }
 
@@ -655,6 +816,9 @@ textarea { min-height: 76px; resize: vertical; }
     grid-template-rows: 1fr 1fr;
     gap: 8px;
   }
+  .pane { padding: 4px 4px 6px; }
+  .step-card { padding: 10px; }
+  .step-scroll { padding-bottom: 0; }
   .card-text { font-size: 18px; }
   .step-title { font-size: 20px; }
   .step-card.upcoming .step-title { font-size: 17px; }
@@ -663,34 +827,37 @@ textarea { min-height: 76px; resize: vertical; }
 }
 
 @media (max-height: 520px) and (orientation: landscape) {
-  .masthead { padding: 4px 12px 2px; gap: 8px; }
+  .masthead { padding: 2px 12px 0; gap: 8px; }
   .masthead h1 { font-size: 18px; }
   .mark { width: 28px; height: 28px; }
   .mode { font-size: 12px; }
   .icon-button, .secondary { min-height: 36px; }
   .icon-button { width: 36px; height: 36px; }
   .app.is-live .transcript {
-    max-height: 2.7em;
+    max-height: 2.4em;
     margin: 0 12px;
-    padding-top: 4px;
+    padding: 2px 8px;
     font-size: 14px;
   }
   .app.is-live .panes {
     padding: 0 12px;
     gap: 10px;
   }
-  .pane { padding-bottom: 4px; }
-  .pane h2 { margin-bottom: 4px; }
-  .step-progress { font-size: 13px; }
+  .pane { padding: 4px 6px 4px; }
+  .pane h2 { margin-bottom: 2px; }
+  .step-progress { font-size: 13px; margin-bottom: 0; }
   .step-indicator { display: none; }
-  .step-card { padding: 8px 10px; margin-bottom: 6px; border-radius: 10px; }
+  .step-card { padding: 6px 8px; margin-bottom: 2px; border-radius: 10px; }
   .step-title { font-size: 16px; }
   .step-card.upcoming .step-title { font-size: 15px; }
   .step-points { margin-top: 4px; }
   .step-points li { margin: 2px 0; font-size: 14px; }
-  .step-preview { font-size: 13px; }
-  .step-nav { padding-top: 2px; }
+  .step-preview { display: none; }
+  .step-scroll { padding-bottom: 2px; }
+  .step-nav { padding-top: 0; }
+  .step-card.upcoming { margin-bottom: 0; }
   .step-nav button { min-height: 36px; }
+  .app.is-live .controls { padding: 4px 12px 6px; }
   .clue-search { margin-bottom: 4px; }
   .clue-search input, .clue-search button { min-height: 32px; font-size: 14px; }
   .pane-kicker { display: none; }

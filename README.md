@@ -28,7 +28,7 @@ If the icon opens Safari instead of its own window, remove the icon and add it a
 2. Under **Ordered material**, tap **Add documents**. Pick the notes from the Files app. iCloud Drive, OneDrive, and Google Drive show up there when those apps are installed.
 3. Safari cannot take a whole folder. Select the files you want. You can select more than one.
 4. PDF, Word, PowerPoint, Pages, Keynote, Numbers, Excel, text, Markdown, CSV, RTF, and HTML work. Pages, Keynote, and Numbers files saved on a Mac, iPhone, or iPad are read on the phone. The Files list does not grey files out. If a file has no text Live Prompter can read, it still stays in the set and says to export it as PDF or Word. An older `.doc` or `.ppt` file is one of those.
-5. Or paste a note into the box and tap **Add pasted notes**.
+5. Or paste a note into the box and tap **Add pasted notes**. The box grows as you paste. Tap **Expand** to make it most of the screen, then **Collapse** to shrink it. On a computer you can also drag the corner to change the height.
 6. Name a set (for example "September outage") and tap **Add set** when the next meeting should not use this meeting's files. **Remove** drops one file. **Delete this set** drops the set.
 7. Clues starts on **Use the same material as Ordered**. If the clues should come from other files, choose **Use its own material**. That opens **Clues material**, with its own sets, uploads, and paste box. Adding or removing a Clues document does not change the Ordered set.
 

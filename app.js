@@ -180,7 +180,8 @@ function fillHighlighted(node, text, matches) {
 
 function renderCard(card) {
   const article = document.createElement("article");
-  article.className = `card ${card.kind}${card.faded ? " faded" : ""}${card.fresh ? " fresh" : ""}`;
+  const pinned = state.pins.has(card.id);
+  article.className = `card ${card.kind}${pinned ? " pinned" : ""}${card.faded ? " faded" : ""}${card.fresh ? " fresh" : ""}`;
   const head = document.createElement("div");
   head.className = "card-head";
   const kind = document.createElement("span");
@@ -189,7 +190,6 @@ function renderCard(card) {
   const pin = document.createElement("button");
   pin.type = "button";
   pin.className = "pin";
-  const pinned = state.pins.has(card.id);
   pin.setAttribute("aria-pressed", String(pinned));
   pin.textContent = pinned ? "Pinned" : "Pin";
   pin.addEventListener("click", () => {
@@ -746,8 +746,81 @@ async function addPaste(setId, files, field) {
   const name = count ? `Pasted notes ${count + 1}.txt` : "Pasted notes.txt";
   await ingestBytes(state.db, setId, name, new TextEncoder().encode(text));
   $(field).value = "";
+  setPasteExpanded($(field), false);
+  growPaste($(field));
   setStatus(`Added ${name}.`);
   await reload();
+}
+
+const PASTE_MIN_HEIGHT = 76;
+
+function pasteAutoMax() {
+  return Math.round(Math.min((window.visualViewport?.height || window.innerHeight) * 0.34, 260));
+}
+
+function pasteExpandedHeight() {
+  const visible = window.visualViewport?.height || window.innerHeight;
+  // Leave the Collapse button and Add pasted notes above the keyboard.
+  const reserve = visible < 500 ? 128 : 236;
+  return Math.max(160, Math.round(visible - reserve));
+}
+
+function growPaste(textarea) {
+  if (!textarea) return;
+  if (textarea.dataset.expanded === "1") {
+    textarea.style.height = `${pasteExpandedHeight()}px`;
+    textarea.style.overflowY = "auto";
+    return;
+  }
+  textarea.style.height = "auto";
+  const cap = pasteAutoMax();
+  const next = Math.min(Math.max(textarea.scrollHeight, PASTE_MIN_HEIGHT), cap);
+  textarea.style.height = `${next}px`;
+  textarea.style.overflowY = textarea.scrollHeight > cap ? "auto" : "hidden";
+}
+
+function setPasteExpanded(textarea, expanded) {
+  if (!textarea) return;
+  textarea.dataset.expanded = expanded ? "1" : "0";
+  textarea.classList.toggle("is-expanded", expanded);
+  const button = document.querySelector(`[data-paste-toggle="${textarea.id}"]`);
+  if (button) {
+    button.textContent = expanded ? "Collapse" : "Expand";
+    button.setAttribute("aria-expanded", String(expanded));
+  }
+  growPaste(textarea);
+}
+
+function revealPasteControls(textarea) {
+  const box = textarea.closest(".paste-box");
+  const actions = box?.nextElementSibling;
+  (actions || box)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+function bindPasteBox(id) {
+  const textarea = $(id);
+  const button = document.querySelector(`[data-paste-toggle="${id}"]`);
+  growPaste(textarea);
+  textarea.addEventListener("input", () => growPaste(textarea));
+  textarea.addEventListener("focus", () => {
+    growPaste(textarea);
+    revealPasteControls(textarea);
+    setTimeout(() => revealPasteControls(textarea), 300);
+  });
+  button?.addEventListener("click", () => {
+    const expanded = textarea.dataset.expanded !== "1";
+    setPasteExpanded(textarea, expanded);
+    revealPasteControls(textarea);
+    if (expanded) textarea.focus();
+  });
+}
+
+function syncPasteBoxes() {
+  for (const id of ["paste", "clues-paste"]) {
+    const textarea = $(id);
+    if (textarea) growPaste(textarea);
+    if (textarea && document.activeElement === textarea) revealPasteControls(textarea);
+  }
 }
 
 async function refreshSetLists() {
@@ -788,6 +861,11 @@ $("clues-documents").addEventListener("change", () => {
     await addFiles(state.cluesSetId, files);
   });
 });
+
+bindPasteBox("paste");
+bindPasteBox("clues-paste");
+window.visualViewport?.addEventListener("resize", syncPasteBoxes);
+window.addEventListener("resize", syncPasteBoxes);
 
 $("add-paste").addEventListener("click", () => addPaste(state.setId, state.files, "paste"));
 

@@ -79,6 +79,7 @@
       </div>
       <p class="hint mode-hint">Ordered walks the talk from the first point to the last. Clues pulls the notes that match what you are saying. Both stay on screen while you listen.</p>
       <div id="clues-settings" class="clues-settings">
+        <p class="eyebrow">Clues</p>
         <label class="clue-toggle">
           <input id="clues-auto" type="checkbox" checked>
           <span>Auto-search as I speak</span>
@@ -89,6 +90,7 @@
         </div>
       </div>
       <div id="ordered-settings" class="ordered-settings">
+        <p class="eyebrow">Ordered</p>
         <div class="advance-choice" role="radiogroup" aria-label="How Ordered advances">
           <button type="button" id="advance-speak" role="radio" aria-checked="true">Wait until I speak through it</button>
           <button type="button" id="advance-timed" role="radio" aria-checked="false">Timed</button>
@@ -123,17 +125,21 @@
           <button type="button" class="quiet" id="delete-set">Delete this set</button>
         </div>
         <ul id="file-list" class="file-list"></ul>
-        <label class="field">
-          <span>Paste text or notes</span>
-          <textarea id="paste" rows="3" placeholder="Paste an outline or a note"></textarea>
-        </label>
-        <div class="source-row">
+        <div class="paste-box">
+          <label class="field">
+            <span>Paste text or notes</span>
+            <textarea id="paste" rows="3" placeholder="Paste an outline or a note"></textarea>
+          </label>
+          <button type="button" class="secondary paste-toggle" data-paste-toggle="paste" aria-controls="paste" aria-expanded="false">Expand</button>
+        </div>
+        <div class="source-row paste-actions">
           <button type="button" class="secondary" id="add-paste">Add pasted notes</button>
           <button type="button" class="quiet" id="new-session">Start a fresh session</button>
         </div>
       </details>
 
       <div class="clues-material-choice" role="radiogroup" aria-label="Clues material">
+        <p class="eyebrow">Clues material</p>
         <button type="button" id="clues-same" role="radio" aria-checked="true">Use the same material as Ordered</button>
         <button type="button" id="clues-own" role="radio" aria-checked="false">Use its own material</button>
       </div>
@@ -159,11 +165,14 @@
           <button type="button" class="quiet" id="clues-delete-set">Delete this set</button>
         </div>
         <ul id="clues-file-list" class="file-list"></ul>
-        <label class="field">
-          <span>Paste Clues notes</span>
-          <textarea id="clues-paste" rows="3" placeholder="Paste a note for Clues"></textarea>
-        </label>
-        <div class="source-row">
+        <div class="paste-box">
+          <label class="field">
+            <span>Paste Clues notes</span>
+            <textarea id="clues-paste" rows="3" placeholder="Paste a note for Clues"></textarea>
+          </label>
+          <button type="button" class="secondary paste-toggle" data-paste-toggle="clues-paste" aria-controls="clues-paste" aria-expanded="false">Expand</button>
+        </div>
+        <div class="source-row paste-actions">
           <button type="button" class="secondary" id="clues-add-paste">Add pasted notes</button>
         </div>
       </details>

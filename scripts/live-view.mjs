@@ -170,11 +170,50 @@ async function main() {
       throw new Error(`Safe area was not applied: ${iphone.paddingTop} ${iphone.paddingBottom}`);
     }
     assertBothVisible(iphone, "iPhone portrait", { sideBySide: false });
+    const portraitClip = await page.evaluate(() => {
+      const card = document.querySelector(".step-card.current").getBoundingClientRect();
+      const scroll = document.querySelector(".step-scroll").getBoundingClientRect();
+      return { cardBottom: Math.round(card.bottom), scrollBottom: Math.round(scroll.bottom) };
+    });
+    if (portraitClip.cardBottom > portraitClip.scrollBottom + 1) {
+      throw new Error(`iPhone portrait clipped the current Ordered point: ${JSON.stringify(portraitClip)}`);
+    }
     const iphoneShot = await saveShot(page, "iphone-live-portrait.png");
 
     await page.click("#open-setup");
     await page.click("#clues-own");
     await page.waitForFunction(() => document.querySelector("#clues-sources").hidden === false);
+    await page.locator("#ordered-sources").evaluate((node) => { node.open = true; });
+    await page.locator("#clues-sources").evaluate((node) => { node.open = true; });
+    await page.locator("#ordered-settings").scrollIntoViewIfNeeded();
+    const setupShot = await saveShot(page, "iphone-setup-colors.png");
+    await page.locator("#ordered-sources").scrollIntoViewIfNeeded();
+    const orderedSetupShot = await saveShot(page, "iphone-setup-ordered.png");
+    await page.fill("#paste", "Opening\n\nState last July's peak.\n\nThen name the 80 percent limit.\n\nAsk for the outage window.");
+    await page.click('[data-paste-toggle="paste"]');
+    await page.waitForFunction(() => document.querySelector("#paste").classList.contains("is-expanded"));
+    const pasteHeight = await page.locator("#paste").evaluate((node) => node.getBoundingClientRect().height);
+    if (pasteHeight < 420) throw new Error(`Expanded paste box was still short: ${pasteHeight}`);
+    await page.locator("#add-paste").scrollIntoViewIfNeeded();
+    const pasteControls = await page.evaluate(() => {
+      const visible = (selector) => {
+        const rect = document.querySelector(selector).getBoundingClientRect();
+        return rect.top >= 0 && rect.bottom <= window.innerHeight && rect.height > 0;
+      };
+      return {
+        collapse: document.querySelector('[data-paste-toggle="paste"]').textContent,
+        collapseVisible: visible('[data-paste-toggle="paste"]'),
+        addVisible: visible("#add-paste"),
+      };
+    });
+    if (pasteControls.collapse !== "Collapse" || !pasteControls.collapseVisible || !pasteControls.addVisible) {
+      throw new Error(`Expanded paste controls were hidden: ${JSON.stringify(pasteControls)}`);
+    }
+    const pasteShot = await saveShot(page, "iphone-paste-expanded.png");
+    await page.click('[data-paste-toggle="paste"]');
+    await page.locator("#clues-sources").scrollIntoViewIfNeeded();
+    const cluesSetupShot = await saveShot(page, "iphone-setup-clues.png");
+    await page.fill("#paste", "");
     await page.locator("#clues-documents").setInputFiles([path.join(root, "samples/clues-notes.txt")]);
     await page.waitForFunction(() => window.__prompter.snapshot().cluesFiles.includes("clues-notes.txt"));
     const orderedStill = await page.evaluate(() => window.__prompter.snapshot().files);
@@ -202,6 +241,32 @@ async function main() {
     await loadTalk(land, base);
     const iphoneLand = await metrics(land);
     assertBothVisible(iphoneLand, "iPhone landscape", { sideBySide: true });
+    const overlap = await land.evaluate(() => {
+      const title = document.querySelector(".step-card.upcoming .step-title").getBoundingClientRect();
+      const current = document.querySelector(".step-card.current").getBoundingClientRect();
+      const nav = document.querySelector(".step-nav").getBoundingClientRect();
+      const scroll = document.querySelector(".step-scroll").getBoundingClientRect();
+      const last = document.querySelector(".step-card.current").getBoundingClientRect();
+      return {
+        title: document.querySelector(".step-card.upcoming .step-title").textContent,
+        titleTop: Math.round(title.top),
+        titleBottom: Math.round(title.bottom),
+        navTop: Math.round(nav.top),
+        scrollTop: Math.round(scroll.top),
+        scrollBottom: Math.round(scroll.bottom),
+        currentBottom: Math.round(last.bottom),
+        currentTop: Math.round(current.top),
+      };
+    });
+    if (overlap.navTop < overlap.scrollBottom - 1) {
+      throw new Error(`Prev/Next overlapped the Ordered scroller: ${JSON.stringify(overlap)}`);
+    }
+    if (overlap.titleBottom > overlap.navTop - 1 || overlap.titleTop < overlap.scrollTop - 1) {
+      throw new Error(`Prev/Next covered the Up next title: ${JSON.stringify(overlap)}`);
+    }
+    if (overlap.currentBottom > overlap.scrollBottom + 1) {
+      throw new Error(`The current Ordered point was clipped: ${JSON.stringify(overlap)}`);
+    }
     const iphoneLandShot = await saveShot(land, "iphone-live-landscape.png");
     await landscapePhone.close();
 
@@ -226,6 +291,10 @@ async function main() {
 
     console.log(JSON.stringify({
       iphoneShot,
+      setupShot,
+      orderedSetupShot,
+      pasteShot,
+      cluesSetupShot,
       iphoneLandShot,
       portraitShot,
       landscapeShot,
