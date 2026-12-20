@@ -166,12 +166,60 @@ button { cursor: pointer; }
 }
 
 .setup-group h2 {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 20px;
   letter-spacing: -0.02em;
 }
 
-.setup-group > .hint { margin: 0 0 10px; }
+.setup-toggle {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.chevron {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  margin-top: -4px;
+}
+
+.setup-group.is-collapsed .chevron {
+  transform: rotate(-45deg);
+  margin-top: 0;
+}
+
+.setup-group.is-collapsed .setup-body { display: none; }
+
+.setup-body > .hint { margin: 0 0 10px; }
+
+.clues-tune {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.tune-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+
+.tune-field input[type="range"] { width: 100%; }
+
+.clues-tune .hint { margin: 0 0 8px; }
 
 .session-group { border-left: 4px solid #8aa399; }
 .session-group h2 { color: var(--hearing-label); }

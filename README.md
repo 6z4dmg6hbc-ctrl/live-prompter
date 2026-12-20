@@ -24,7 +24,9 @@ If the icon opens Safari instead of its own window, remove the icon and add it a
 
 ## Before the meeting
 
-Setup is grouped as Session, Ordered, Clues, Listening & speech, and Session actions. Scroll that screen to reach every group.
+Setup is grouped as Session, Ordered, Clues, Listening & speech, and Session actions. Tap a section header to collapse or expand it. The app remembers which sections are collapsed. Scroll that screen to reach every group.
+
+Under Clues, **Fine-tune Clues** changes how spoken words pull notes. The defaults match the earlier Clues behavior. **Reset Clues tuning to defaults** puts those controls back.
 
 1. Type the **goal** and the **audience**. Example: goal "Decide the Riverside outage window", audience "Ops managers".
 2. Under **Ordered material**, tap **Add documents**. Pick the notes from the Files app. iCloud Drive, OneDrive, and Google Drive show up there when those apps are installed.

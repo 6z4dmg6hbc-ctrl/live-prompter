@@ -12,7 +12,7 @@ import {
   tickOrderedTimer,
 } from "./lib/sequence.js";
 import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.js";
-import { loadSettings, saveSettings } from "./lib/settings.js";
+import { CLUE_TUNING_DEFAULTS, clueRefreshDelay, clueTuning, loadSettings, saveSettings } from "./lib/settings.js";
 import { createListener } from "./lib/speech.js";
 
 const $ = (id) => document.getElementById(id);
@@ -248,6 +248,51 @@ function renderAdvanceSettings() {
   $("clues-auto").checked = settings.cluesAutoSearch !== false;
   $("clues-focus-said").setAttribute("aria-checked", String(settings.cluesFocus === "said"));
   $("clues-focus-context").setAttribute("aria-checked", String(settings.cluesFocus !== "said"));
+  renderClueTuning(settings);
+  applyCollapsedSections(settings);
+}
+
+function renderClueTuning(settings) {
+  $("clues-listen-words").value = String(settings.cluesListenWords);
+  $("clues-listen-words-value").textContent = String(settings.cluesListenWords);
+  $("clues-min-words").value = String(settings.cluesMinWords);
+  $("clues-min-words-value").textContent = String(settings.cluesMinWords);
+  $("clues-count").value = String(settings.cluesCount);
+  $("clues-count-value").textContent = String(settings.cluesCount);
+  $("clues-related").checked = settings.cluesRelatedForms !== false;
+  $("clues-phrases").checked = settings.cluesExactPhrases !== false;
+  for (const level of ["loose", "balanced", "strict"]) {
+    $(`clues-strict-${level}`).setAttribute("aria-checked", String(settings.cluesStrictness === level));
+  }
+  for (const speed of ["fast", "normal", "slow"]) {
+    $(`clues-speed-${speed}`).setAttribute("aria-checked", String(settings.cluesUpdateSpeed === speed));
+  }
+  $("clues-older-weight").value = String(settings.cluesOlderWeight);
+  $("clues-older-weight-value").textContent = settings.cluesOlderWeight.toFixed(2);
+  $("clues-older-field").hidden = settings.cluesFocus === "said";
+}
+
+function applyCollapsedSections(settings = loadSettings(localStorage)) {
+  for (const section of document.querySelectorAll("[data-setup-section]")) {
+    const key = section.dataset.setupSection;
+    const collapsed = settings.setupCollapsed?.[key] === true;
+    section.classList.toggle("is-collapsed", collapsed);
+    const toggle = section.querySelector(".setup-toggle");
+    toggle?.setAttribute("aria-expanded", String(!collapsed));
+  }
+}
+
+function setSectionCollapsed(key, collapsed) {
+  const settings = loadSettings(localStorage);
+  saveSettings(localStorage, {
+    setupCollapsed: { ...settings.setupCollapsed, [key]: collapsed },
+  });
+  applyCollapsedSections();
+}
+
+function applyClueTuningLive() {
+  applyClueResults();
+  renderPanes();
 }
 
 function clueSignature(cards) {
@@ -271,6 +316,7 @@ function applyClueResults() {
     focus: settings.cluesFocus,
     previous: state.materialStack,
     prep: readPrep(),
+    tuning: clueTuning(settings),
   });
   state.materialStack = mergeClueStack(state.materialStack, incoming, state.pins);
 }
@@ -630,12 +676,12 @@ const listener = createListener({
     renderTranscript();
     saveSessionSoon();
     if (followTalk()) renderPanes();
-    scheduleClueSearch(0);
+    scheduleClueSearch(clueRefreshDelay(loadSettings(localStorage).cluesUpdateSpeed, { final: true }));
   },
   onInterim(text) {
     state.interim = text || "";
     renderTranscript();
-    scheduleClueSearch(280);
+    scheduleClueSearch(clueRefreshDelay(loadSettings(localStorage).cluesUpdateSpeed));
   },
   onMode(mode) {
     state.mode = mode;
@@ -1022,6 +1068,7 @@ function settingsScroller() {
 
 function openSpeechSettings() {
   applySettingsToForm();
+  setSectionCollapsed("speech", false);
   if (state.live) {
     state.setupOpen = true;
     renderChrome();
@@ -1129,6 +1176,57 @@ $("clues-focus-context").addEventListener("click", () => {
   saveSettings(localStorage, { cluesFocus: "context" });
   applyClueResults();
   renderPanes();
+});
+
+for (const toggle of document.querySelectorAll(".setup-toggle")) {
+  toggle.addEventListener("click", () => {
+    const section = toggle.closest("[data-setup-section]");
+    const key = section?.dataset.setupSection;
+    if (!key) return;
+    setSectionCollapsed(key, toggle.getAttribute("aria-expanded") === "true");
+  });
+}
+
+function bindTuneSlider(id, key, format) {
+  $(id).addEventListener("input", () => {
+    const settings = saveSettings(localStorage, { [key]: Number($(id).value) });
+    $(`${id}-value`).textContent = format(settings[key]);
+    applyClueTuningLive();
+  });
+}
+
+bindTuneSlider("clues-listen-words", "cluesListenWords", (value) => String(value));
+bindTuneSlider("clues-min-words", "cluesMinWords", (value) => String(value));
+bindTuneSlider("clues-count", "cluesCount", (value) => String(value));
+bindTuneSlider("clues-older-weight", "cluesOlderWeight", (value) => Number(value).toFixed(2));
+
+$("clues-related").addEventListener("change", () => {
+  saveSettings(localStorage, { cluesRelatedForms: $("clues-related").checked });
+  applyClueTuningLive();
+});
+
+$("clues-phrases").addEventListener("change", () => {
+  saveSettings(localStorage, { cluesExactPhrases: $("clues-phrases").checked });
+  applyClueTuningLive();
+});
+
+for (const level of ["loose", "balanced", "strict"]) {
+  $(`clues-strict-${level}`).addEventListener("click", () => {
+    saveSettings(localStorage, { cluesStrictness: level });
+    applyClueTuningLive();
+  });
+}
+
+for (const speed of ["fast", "normal", "slow"]) {
+  $(`clues-speed-${speed}`).addEventListener("click", () => {
+    saveSettings(localStorage, { cluesUpdateSpeed: speed });
+    renderAdvanceSettings();
+  });
+}
+
+$("clues-tune-reset").addEventListener("click", () => {
+  saveSettings(localStorage, { ...CLUE_TUNING_DEFAULTS });
+  applyClueTuningLive();
 });
 
 $("ordered-seconds").addEventListener("input", () => {

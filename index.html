@@ -44,8 +44,12 @@
           <button type="button" class="secondary" id="close-setup">Back to prompts</button>
         </div>
 
-        <section class="setup-group session-group" aria-labelledby="session-heading">
-          <h2 id="session-heading">Session</h2>
+        <section class="setup-group session-group" data-setup-section="session" aria-labelledby="session-heading">
+          <button type="button" class="setup-toggle" aria-expanded="true" aria-controls="session-body">
+            <h2 id="session-heading">Session</h2>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div id="session-body" class="setup-body">
           <p class="hint">Goal and audience stay with this talk.</p>
           <div class="prep">
             <label class="field">
@@ -57,10 +61,15 @@
               <input id="audience" type="text" placeholder="Who is in the room" enterkeyhint="done">
             </label>
           </div>
+          </div>
         </section>
 
-        <section class="setup-group ordered-group" aria-labelledby="ordered-heading">
-          <h2 id="ordered-heading">Ordered</h2>
+        <section class="setup-group ordered-group" data-setup-section="ordered" aria-labelledby="ordered-heading">
+          <button type="button" class="setup-toggle" aria-expanded="true" aria-controls="ordered-body">
+            <h2 id="ordered-heading">Ordered</h2>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div id="ordered-body" class="setup-body">
           <p class="hint">Walks the talk from the first point to the last.</p>
           <details id="ordered-sources" class="sources">
             <summary>Ordered material · <span id="sources-summary">No documents yet</span></summary>
@@ -108,10 +117,15 @@
               <span id="ordered-seconds-value">45s</span>
             </label>
           </div>
+          </div>
         </section>
 
-        <section class="setup-group clues-group" aria-labelledby="clues-heading">
-          <h2 id="clues-heading">Clues</h2>
+        <section class="setup-group clues-group" data-setup-section="clues" aria-labelledby="clues-heading">
+          <button type="button" class="setup-toggle" aria-expanded="true" aria-controls="clues-body">
+            <h2 id="clues-heading">Clues</h2>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div id="clues-body" class="setup-body">
           <p class="hint">Pulls the notes that match what you are saying.</p>
           <div class="clues-material-choice" role="radiogroup" aria-label="Clues material">
             <p class="eyebrow">Clues material</p>
@@ -161,11 +175,64 @@
               <button type="button" id="clues-focus-said" role="radio" aria-checked="false">Just what I said</button>
               <button type="button" id="clues-focus-context" role="radio" aria-checked="true">Recent context</button>
             </div>
+            <div id="clues-tune" class="clues-tune">
+              <p class="eyebrow">Fine-tune Clues</p>
+              <label class="tune-field">
+                <span>Words to listen back <strong id="clues-listen-words-value">30</strong></span>
+                <input id="clues-listen-words" type="range" min="5" max="100" step="1" value="30">
+                <span class="hint">How many of the latest spoken words count as what you just said. The same window is used for recent context.</span>
+              </label>
+              <label class="tune-field">
+                <span>Start matching after <strong id="clues-min-words-value">2</strong></span>
+                <input id="clues-min-words" type="range" min="1" max="6" step="1" value="2">
+                <span class="hint">Clues wait until this many meaningful words have been spoken.</span>
+              </label>
+              <label class="tune-field">
+                <span>Number of clues <strong id="clues-count-value">4</strong></span>
+                <input id="clues-count" type="range" min="1" max="12" step="1" value="4">
+                <span class="hint">How many matching notes to show. The default keeps the current four spoken clues.</span>
+              </label>
+              <label class="clue-toggle">
+                <input id="clues-related" type="checkbox" checked>
+                <span>Match related word forms</span>
+              </label>
+              <p class="hint">On, connect can match connection. Off, only the same word matches.</p>
+              <label class="clue-toggle">
+                <input id="clues-phrases" type="checkbox" checked>
+                <span>Favor exact phrases</span>
+              </label>
+              <p class="hint">On, a note that keeps your words together ranks higher. This is the current behavior.</p>
+              <p class="eyebrow">Match strictness</p>
+              <div class="advance-choice" role="radiogroup" aria-label="Match strictness">
+                <button type="button" id="clues-strict-loose" role="radio" aria-checked="false">Loose</button>
+                <button type="button" id="clues-strict-balanced" role="radio" aria-checked="true">Balanced</button>
+                <button type="button" id="clues-strict-strict" role="radio" aria-checked="false">Strict</button>
+              </div>
+              <p class="hint">Loose accepts a shorter word match. Balanced is the current match. Strict wants more of your words in the note.</p>
+              <p class="eyebrow">Update speed</p>
+              <div class="advance-choice" role="radiogroup" aria-label="Update speed">
+                <button type="button" id="clues-speed-fast" role="radio" aria-checked="false">Fast</button>
+                <button type="button" id="clues-speed-normal" role="radio" aria-checked="true">Normal</button>
+                <button type="button" id="clues-speed-slow" role="radio" aria-checked="false">Slow</button>
+              </div>
+              <p class="hint">How long Clues waits after speech changes. Normal is the current delay.</p>
+              <label id="clues-older-field" class="tune-field">
+                <span>Earlier speech weight <strong id="clues-older-weight-value">0.22</strong></span>
+                <input id="clues-older-weight" type="range" min="0" max="1" step="0.01" value="0.22">
+                <span class="hint">When focus is Recent context, this is how much earlier speech still counts. The default is the current weight.</span>
+              </label>
+              <button type="button" class="secondary" id="clues-tune-reset">Reset Clues tuning to defaults</button>
+            </div>
+          </div>
           </div>
         </section>
 
-        <section class="setup-group speech-group" id="speech-settings" aria-labelledby="speech-heading">
-          <h2 id="speech-heading">Listening &amp; speech</h2>
+        <section class="setup-group speech-group" id="speech-settings" data-setup-section="speech" aria-labelledby="speech-heading">
+          <button type="button" class="setup-toggle" aria-expanded="true" aria-controls="speech-body">
+            <h2 id="speech-heading">Listening &amp; speech</h2>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div id="speech-body" class="setup-body">
           <p class="hint">Live captions use the phone's dictation. These fields are only for clip transcription when captions are unavailable. The key stays on this device.</p>
           <div class="card-form">
             <label class="field">
@@ -182,14 +249,20 @@
             </label>
           </div>
           <p id="settings-status" class="status" role="status"></p>
+          </div>
         </section>
 
-        <section class="setup-group actions-group" aria-labelledby="actions-heading">
-          <h2 id="actions-heading">Session actions</h2>
+        <section class="setup-group actions-group" data-setup-section="actions" aria-labelledby="actions-heading">
+          <button type="button" class="setup-toggle" aria-expanded="true" aria-controls="actions-body">
+            <h2 id="actions-heading">Session actions</h2>
+            <span class="chevron" aria-hidden="true"></span>
+          </button>
+          <div id="actions-body" class="setup-body">
           <p class="hint">Start over, or save the notes from this talk.</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="new-session">Start a fresh session</button>
             <button type="button" class="secondary" id="setup-export">Export notes</button>
+          </div>
           </div>
         </section>
       </div>
