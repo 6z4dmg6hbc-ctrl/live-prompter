@@ -1,7 +1,7 @@
-import { cardId, kindLabel, mergeClueStack, mergeStack, suggestionDelayMs } from "./lib/cards.js";
-import { createSet, deleteSet, listFiles, listSets, openDb, saveSession } from "./lib/db.js";
-import { chunksForSet, ingestBytes, removeStoredFile } from "./lib/library.js";
-import { buildIndex, clueResults, materialForTranscript } from "./lib/retrieve.js";
+import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
+import { createSet, deleteSet, listFiles, listSets, openDb, saveSession, setLane } from "./lib/db.js";
+import { chunksForSet, clueSourceChunks, ingestBytes, removeStoredFile } from "./lib/library.js";
+import { buildIndex, clueResults } from "./lib/retrieve.js";
 import {
   advanceOrdered,
   applyManualStep,
@@ -12,36 +12,32 @@ import {
   tickOrderedTimer,
 } from "./lib/sequence.js";
 import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.js";
-import { forgetSettings, loadSettings, saveSettings } from "./lib/settings.js";
+import { loadSettings, saveSettings } from "./lib/settings.js";
 import { createListener } from "./lib/speech.js";
-import { buildProbeRequest, explainProviderError, prepareSuggestion, requestSuggestions } from "./lib/suggest.js";
 
 const $ = (id) => document.getElementById(id);
 
 const state = {
   db: null,
   setId: null,
+  cluesSetId: null,
   sets: [],
+  cluesSets: [],
   files: [],
   chunks: [],
+  cluesFiles: [],
+  cluesChunks: [],
   finalText: "",
   interim: "",
   materialStack: [],
-  suggestionStack: [],
   pins: new Set(readPins()),
   session: null,
   listening: false,
-  hasShown: false,
-  lastSig: "",
-  timer: 0,
-  inflight: null,
   errors: [],
-  suggestionError: "",
   statusText: "",
   live: false,
   setupOpen: false,
   mode: "idle",
-  promptMode: "clues",
   steps: [],
   stepIndex: 0,
   stepHold: null,
@@ -97,8 +93,8 @@ function ensureSession() {
     updatedAt: Date.now(),
     prep: readPrep(),
     segments: [],
-    material: [],
-    suggestions: [],
+    ordered: [],
+    clues: [],
   };
 }
 
@@ -113,10 +109,21 @@ function saveSessionSoon() {
   }, 400);
 }
 
-function rememberShown(material, suggestions) {
+function rememberShown() {
   ensureSession();
-  for (const card of material) rememberCard(state.session.material, { ...card, id: card.id || cardId(card) });
-  for (const card of suggestions) rememberCard(state.session.suggestions, { ...card, id: card.id || cardId(card) });
+  const step = state.steps[state.stepIndex];
+  if (step) {
+    rememberCard(state.session.ordered, {
+      id: step.id,
+      kind: "talking_point",
+      text: step.text,
+      fileName: step.fileName,
+      locator: step.locator,
+    });
+  }
+  for (const card of state.materialStack) {
+    rememberCard(state.session.clues, { ...card, id: card.id || cardId(card) });
+  }
 }
 
 function tail(text, max = 420) {
@@ -144,7 +151,7 @@ function renderChrome() {
     "needs-transcription": "Needs a transcription address",
   };
   $("listen-mode").textContent = labels[state.mode] || "Not listening";
-  const messages = [state.statusText, state.suggestionError].filter(Boolean);
+  const messages = [state.statusText].filter(Boolean);
   const alert = $("live-alert");
   alert.textContent = messages.join(" ");
   alert.hidden = messages.length === 0;
@@ -205,32 +212,6 @@ function renderCard(card) {
   return article;
 }
 
-function fillPane(pane, title, cards, emptyText) {
-  pane.replaceChildren();
-  const heading = document.createElement("h2");
-  heading.textContent = title;
-  pane.append(heading);
-  if (pane.id === "pane-suggestions" && state.suggestionError) {
-    const note = document.createElement("p");
-    note.className = "pane-note";
-    note.textContent = state.suggestionError;
-    pane.append(note);
-  }
-  if (!cards.length) {
-    if (!(pane.id === "pane-suggestions" && state.suggestionError)) {
-      const note = document.createElement("p");
-      note.className = "pane-note";
-      note.textContent = emptyText;
-      pane.append(note);
-    }
-    return;
-  }
-  const stack = document.createElement("div");
-  stack.className = "stack";
-  for (const card of cards) stack.append(renderCard(card));
-  pane.append(stack);
-}
-
 function currentIndicator() {
   const settings = loadSettings(localStorage);
   return orderedIndicator({
@@ -244,7 +225,6 @@ function currentIndicator() {
 function renderAdvanceSettings() {
   const settings = loadSettings(localStorage);
   const visibility = setupVisibility({
-    promptMode: state.promptMode,
     orderedAdvance: settings.orderedAdvance,
   });
   $("ordered-settings").hidden = !visibility.orderedSettings;
@@ -254,9 +234,10 @@ function renderAdvanceSettings() {
   $("advance-timed").setAttribute("aria-checked", String(settings.orderedAdvance === "timed"));
   $("ordered-seconds").value = String(settings.orderedSeconds);
   $("ordered-seconds-value").textContent = `${settings.orderedSeconds}s`;
-  $("mode-ordered").setAttribute("aria-checked", String(state.promptMode === "ordered"));
-  $("mode-clues").setAttribute("aria-checked", String(state.promptMode !== "ordered"));
   $("clues-settings").hidden = !visibility.cluesSettings;
+  $("clues-same").setAttribute("aria-checked", String(settings.cluesMaterial !== "own"));
+  $("clues-own").setAttribute("aria-checked", String(settings.cluesMaterial === "own"));
+  $("clues-sources").hidden = settings.cluesMaterial !== "own";
   $("clues-auto").checked = settings.cluesAutoSearch !== false;
   $("clues-focus-said").setAttribute("aria-checked", String(settings.cluesFocus === "said"));
   $("clues-focus-context").setAttribute("aria-checked", String(settings.cluesFocus !== "said"));
@@ -268,8 +249,13 @@ function clueSignature(cards) {
 
 function applyClueResults() {
   const settings = loadSettings(localStorage);
+  const chunks = clueSourceChunks({
+    cluesMaterial: settings.cluesMaterial,
+    orderedChunks: state.chunks,
+    ownChunks: state.cluesChunks,
+  });
   const incoming = clueResults({
-    index: buildIndex(state.chunks),
+    index: buildIndex(chunks),
     transcript: transcriptNow(),
     query: state.clueQuery,
     autoSearch: settings.cluesAutoSearch !== false,
@@ -281,7 +267,6 @@ function applyClueResults() {
 }
 
 function scheduleClueSearch(delay = 280) {
-  if (state.promptMode === "ordered") return;
   clearTimeout(state.clueTimer);
   state.clueTimer = setTimeout(() => {
     const before = clueSignature(state.materialStack);
@@ -333,7 +318,7 @@ function renderClues(pane) {
   const end = input.selectionEnd;
   pane.replaceChildren();
   const heading = document.createElement("h2");
-  heading.textContent = "From your material";
+  heading.textContent = "Clues";
   const kicker = document.createElement("p");
   kicker.className = "pane-kicker";
   kicker.textContent = state.clueQuery.trim() ? "Search results" : "Matched to what you just said";
@@ -364,7 +349,7 @@ function armOrderedClock() {
   clearInterval(state.orderedClock);
   state.orderedClock = 0;
   const settings = loadSettings(localStorage);
-  if (state.promptMode !== "ordered" || settings.orderedAdvance !== "timed" || !state.listening) return;
+  if (settings.orderedAdvance !== "timed" || !state.listening) return;
   if (state.orderedRemainingMs == null) state.orderedRemainingMs = settings.orderedSeconds * 1000;
   state.orderedClock = setInterval(() => {
     const durationMs = loadSettings(localStorage).orderedSeconds * 1000;
@@ -379,7 +364,6 @@ function armOrderedClock() {
     state.orderedRemainingMs = moved.remainingMs;
     if (moved.advanced) {
       state.stepIndex = moved.index;
-      state.lastSig = "";
       renderPanes();
       refresh();
       return;
@@ -402,7 +386,7 @@ function syncSteps() {
 }
 
 function followTalk() {
-  if (state.promptMode !== "ordered" || !state.steps.length) return false;
+  if (!state.steps.length) return false;
   if (loadSettings(localStorage).orderedAdvance === "timed") return false;
   const moved = advanceOrdered({
     steps: state.steps,
@@ -428,24 +412,6 @@ function moveStep(delta) {
   state.stepIndex = moved.index;
   state.stepHold = moved.hold;
   state.orderedRemainingMs = moved.remainingMs;
-  state.lastSig = "";
-  renderPanes();
-  if (state.live) refresh();
-}
-
-function setPromptMode(mode) {
-  const next = mode === "ordered" ? "ordered" : "clues";
-  if (next === state.promptMode) return;
-  state.promptMode = next;
-  saveSettings(localStorage, { promptMode: next });
-  state.lastSig = "";
-  if (next === "ordered") {
-    syncSteps();
-    followTalk();
-  } else {
-    applyClueResults();
-  }
-  armOrderedClock();
   renderPanes();
   if (state.live) refresh();
 }
@@ -453,7 +419,7 @@ function setPromptMode(mode) {
 function renderOrdered(pane) {
   pane.replaceChildren();
   const heading = document.createElement("h2");
-  heading.textContent = "From your material";
+  heading.textContent = "Ordered";
   pane.append(heading);
   if (!state.steps.length) {
     const note = document.createElement("p");
@@ -535,41 +501,21 @@ function renderOrdered(pane) {
 }
 
 function renderPanes() {
-  const material = $("pane-material");
-  if (state.promptMode === "ordered") {
-    renderOrdered(material);
-  } else {
-    renderClues(material);
-  }
-  fillPane(
-    $("pane-suggestions"),
-    "Grok suggestions",
-    state.suggestionStack,
-    "Grok's notes show up here after you start talking. They need an internet connection.",
-  );
+  renderOrdered($("pane-ordered"));
+  renderClues($("pane-clues"));
   renderAdvanceSettings();
   renderChrome();
 }
 
-function renderSources() {
-  const select = $("set-select");
-  select.replaceChildren();
-  for (const set of state.sets) {
-    const option = document.createElement("option");
-    option.value = set.id;
-    option.textContent = set.name;
-    if (set.id === state.setId) option.selected = true;
-    select.append(option);
-  }
-  const list = $("file-list");
+function fillFileList(list, files, chunks) {
   list.replaceChildren();
-  for (const file of state.files) {
+  for (const file of files) {
     const row = document.createElement("li");
     const info = document.createElement("div");
     const name = document.createElement("span");
     name.textContent = file.name;
     info.append(name);
-    const note = state.chunks.find((chunk) => chunk.fileId === file.id && chunk.locator === "unreadable");
+    const note = chunks.find((chunk) => chunk.fileId === file.id && chunk.locator === "unreadable");
     if (note) {
       const warning = document.createElement("p");
       warning.className = "file-note";
@@ -587,116 +533,61 @@ function renderSources() {
     row.append(info, remove);
     list.append(row);
   }
+}
+
+function fillSetSelect(select, sets, activeId) {
+  select.replaceChildren();
+  for (const set of sets) {
+    const option = document.createElement("option");
+    option.value = set.id;
+    option.textContent = set.name;
+    if (set.id === activeId) option.selected = true;
+    select.append(option);
+  }
+}
+
+function renderSources() {
+  fillSetSelect($("set-select"), state.sets, state.setId);
+  fillFileList($("file-list"), state.files, state.chunks);
   const set = state.sets.find((item) => item.id === state.setId);
   const count = state.files.length;
   $("sources-summary").textContent = count
     ? `${count} document${count === 1 ? "" : "s"} in ${set?.name || "this set"}`
+    : "No documents yet";
+  fillSetSelect($("clues-set-select"), state.cluesSets, state.cluesSetId);
+  fillFileList($("clues-file-list"), state.cluesFiles, state.cluesChunks);
+  const cluesSet = state.cluesSets.find((item) => item.id === state.cluesSetId);
+  const cluesCount = state.cluesFiles.length;
+  $("clues-sources-summary").textContent = cluesCount
+    ? `${cluesCount} document${cluesCount === 1 ? "" : "s"} in ${cluesSet?.name || "this set"}`
     : "No documents yet";
 }
 
 async function reload() {
   state.files = await listFiles(state.db, state.setId);
   state.chunks = await chunksForSet(state.db, state.setId);
+  const settings = loadSettings(localStorage);
+  if (settings.cluesMaterial === "own") await ensureCluesSet();
+  if (state.cluesSetId) {
+    state.cluesFiles = await listFiles(state.db, state.cluesSetId);
+    state.cluesChunks = await chunksForSet(state.db, state.cluesSetId);
+  } else {
+    state.cluesFiles = [];
+    state.cluesChunks = [];
+  }
   syncSteps();
-  if (state.promptMode !== "ordered") applyClueResults();
+  applyClueResults();
   renderSources();
   renderPanes();
 }
 
-function showPane(name) {
-  const material = name !== "suggestions";
-  $("pane-material").classList.toggle("active", material);
-  $("pane-suggestions").classList.toggle("active", !material);
-  $("tab-material").setAttribute("aria-selected", String(material));
-  $("tab-suggestions").setAttribute("aria-selected", String(!material));
-}
-
-function splitLayout() {
-  return window.matchMedia("(min-width: 768px) and (min-height: 700px)").matches;
-}
-
-function suggestionSignature(transcript) {
-  if (state.promptMode === "ordered") return `ordered:${state.stepIndex}:${transcript}`;
-  return transcript;
-}
-
-async function refresh() {
-  const prep = readPrep();
-  const transcript = transcriptNow();
+function refresh() {
   syncSteps();
-  if (state.promptMode === "ordered") followTalk();
-  const index = buildIndex(state.chunks);
-  const material = materialForTranscript({
-    index,
-    transcript,
-    prep,
-    focus: loadSettings(localStorage).cluesFocus,
-  });
-  if (state.promptMode !== "ordered") applyClueResults();
-  if (!transcript) {
-    if (!navigator.onLine) {
-      state.suggestionError = "You're offline. Your notes still work. Grok suggestions need the internet.";
-    }
-    renderPanes();
-    return;
-  }
-  if (!navigator.onLine) {
-    state.suggestionError = "You're offline. Your notes still work. Grok suggestions need the internet.";
-    rememberShown(state.promptMode === "ordered" ? [] : material, []);
-    renderPanes();
-    saveSessionSoon();
-    return;
-  }
-  const settings = loadSettings(localStorage);
-  if (!settings.apiKey) {
-    state.suggestionError = "Add your Grok API key in Settings to get suggestions.";
-    renderPanes();
-    return;
-  }
-  const signature = suggestionSignature(transcript);
-  if (signature === state.lastSig && state.suggestionStack.some((card) => !card.faded)) {
-    renderPanes();
-    return;
-  }
-  const controller = new AbortController();
-  state.inflight?.abort();
-  state.inflight = controller;
-  try {
-    const prepared = prepareSuggestion({
-      baseUrl: settings.baseUrl,
-      apiKey: settings.apiKey,
-      model: settings.model,
-      index,
-      transcript,
-      prep,
-      mode: state.promptMode,
-      steps: state.steps,
-      stepIndex: state.stepIndex,
-    });
-    const suggestions = await requestSuggestions(prepared.request, fetch, controller.signal);
-    if (controller.signal.aborted) return;
-    state.lastSig = signature;
-    state.hasShown = true;
-    state.suggestionError = "";
-    state.suggestionStack = mergeStack(state.suggestionStack, suggestions, state.pins);
-    rememberShown(prepared.material, state.suggestionStack.filter((card) => !card.faded));
-  } catch (error) {
-    if (error?.name === "AbortError") return;
-    state.suggestionError = explainProviderError(error);
-  }
+  followTalk();
+  applyClueResults();
+  rememberShown();
   renderPanes();
   saveSessionSoon();
-}
-
-function armTimer() {
-  clearTimeout(state.timer);
-  if (!state.listening) return;
-  const settings = loadSettings(localStorage);
-  const delay = suggestionDelayMs(settings.frequencySec, state.hasShown);
-  state.timer = setTimeout(async () => {
-    await refresh();
-    armTimer();
-  }, delay);
 }
 
 let wakeLock = null;
@@ -719,13 +610,8 @@ const listener = createListener({
     state.session.segments.push({ text: clean, at: Date.now() });
     renderTranscript();
     saveSessionSoon();
-    if (state.promptMode === "ordered" && followTalk()) {
-      state.lastSig = "";
-      renderPanes();
-      refresh();
-    } else {
-      scheduleClueSearch(0);
-    }
+    if (followTalk()) renderPanes();
+    scheduleClueSearch(0);
   },
   onInterim(text) {
     state.interim = text || "";
@@ -750,25 +636,16 @@ const listener = createListener({
 
 function applySettingsToForm() {
   const settings = loadSettings(localStorage);
-  $("api-key").value = settings.apiKey;
-  $("base-url").value = settings.baseUrl;
-  $("model").value = settings.model;
   $("stt-base-url").value = settings.sttBaseUrl;
   $("stt-key").value = settings.sttApiKey;
   $("stt-model").value = settings.sttModel;
-  $("frequency").value = String(settings.frequencySec);
-  $("frequency-value").textContent = `${settings.frequencySec}s`;
 }
 
 function collectSettings() {
   return saveSettings(localStorage, {
-    apiKey: $("api-key").value,
-    baseUrl: $("base-url").value,
-    model: $("model").value,
     sttBaseUrl: $("stt-base-url").value,
     sttApiKey: $("stt-key").value,
     sttModel: $("stt-model").value,
-    frequencySec: Number($("frequency").value),
   });
 }
 
@@ -817,7 +694,6 @@ $("listen").addEventListener("click", () => {
     listener.stop();
     state.listening = false;
     state.mode = "idle";
-    clearTimeout(state.timer);
     armOrderedClock();
     wakeLock?.release?.().catch(() => {});
     wakeLock = null;
@@ -828,7 +704,8 @@ $("listen").addEventListener("click", () => {
   ensureSession();
   state.live = true;
   state.setupOpen = false;
-  $("sources").open = false;
+  $("ordered-sources").open = false;
+  $("clues-sources").open = false;
   setStatus("");
   const mode = listener.start();
   state.mode = mode;
@@ -836,107 +713,151 @@ $("listen").addEventListener("click", () => {
   renderChrome();
   if (state.listening) {
     acquireWake();
-    armTimer();
     armOrderedClock();
+    refresh();
   }
-});
-
-$("update-now").addEventListener("click", () => {
-  state.lastSig = "";
-  refresh();
-});
-
-$("frequency").addEventListener("input", () => {
-  const value = Number($("frequency").value);
-  $("frequency-value").textContent = `${value}s`;
-  saveSettings(localStorage, { frequencySec: value });
-  if (state.listening) armTimer();
 });
 
 $("goal").addEventListener("input", persistPrep);
 $("audience").addEventListener("input", persistPrep);
 $("export").addEventListener("click", () => exportNotes());
 
-$("tab-material").addEventListener("click", () => showPane("material"));
-$("tab-suggestions").addEventListener("click", () => showPane("suggestions"));
-
-let touchX = 0;
-let touchY = 0;
-$("panes").addEventListener("touchstart", (event) => {
-  touchX = event.changedTouches[0].clientX;
-  touchY = event.changedTouches[0].clientY;
-}, { passive: true });
-$("panes").addEventListener("touchend", (event) => {
-  if (splitLayout()) return;
-  const dx = event.changedTouches[0].clientX - touchX;
-  const dy = event.changedTouches[0].clientY - touchY;
-  if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy)) return;
-  showPane(dx < 0 ? "suggestions" : "material");
-}, { passive: true });
-
 let fileQueue = Promise.resolve();
+
+async function addFiles(setId, files) {
+  for (const file of files) {
+    try {
+      setStatus(`Reading ${file.name}…`);
+      const stored = await ingestBytes(state.db, setId, file.name, new Uint8Array(await file.arrayBuffer()));
+      const note = stored.chunks.find((chunk) => chunk.locator === "unreadable");
+      setStatus(note ? note.text : `Added ${file.name}.`);
+    } catch (error) {
+      state.errors.push(`${file.name}: ${error.message}`);
+      setStatus(`Couldn't read ${file.name}. ${error.message}`);
+    }
+  }
+  await reload();
+}
+
+async function addPaste(setId, files, field) {
+  const text = $(field).value.trim();
+  if (!text || !setId) return;
+  const count = files.filter((file) => file.name.startsWith("Pasted notes")).length;
+  const name = count ? `Pasted notes ${count + 1}.txt` : "Pasted notes.txt";
+  await ingestBytes(state.db, setId, name, new TextEncoder().encode(text));
+  $(field).value = "";
+  setStatus(`Added ${name}.`);
+  await reload();
+}
+
+async function refreshSetLists() {
+  const all = await listSets(state.db);
+  state.sets = all.filter((set) => setLane(set) === "ordered");
+  state.cluesSets = all.filter((set) => setLane(set) === "clues");
+}
+
+async function ensureOrderedSet() {
+  await refreshSetLists();
+  if (!state.sets.length) state.sets = [await createSet(state.db, "This talk", "ordered")];
+  const saved = localStorage.getItem("lp.activeSet");
+  state.setId = state.sets.some((set) => set.id === saved) ? saved : state.sets[0].id;
+  localStorage.setItem("lp.activeSet", state.setId);
+}
+
+async function ensureCluesSet() {
+  await refreshSetLists();
+  if (!state.cluesSets.length) state.cluesSets = [await createSet(state.db, "Clues", "clues")];
+  const saved = localStorage.getItem("lp.activeCluesSet");
+  state.cluesSetId = state.cluesSets.some((set) => set.id === saved) ? saved : state.cluesSets[0].id;
+  localStorage.setItem("lp.activeCluesSet", state.cluesSetId);
+}
 
 $("documents").addEventListener("change", () => {
   const files = [...$("documents").files];
   $("documents").value = "";
   if (!files.length) return;
+  fileQueue = fileQueue.then(() => addFiles(state.setId, files));
+});
+
+$("clues-documents").addEventListener("change", () => {
+  const files = [...$("clues-documents").files];
+  $("clues-documents").value = "";
+  if (!files.length) return;
   fileQueue = fileQueue.then(async () => {
-    for (const file of files) {
-      try {
-        setStatus(`Reading ${file.name}…`);
-        const stored = await ingestBytes(state.db, state.setId, file.name, new Uint8Array(await file.arrayBuffer()));
-        const note = stored.chunks.find((chunk) => chunk.locator === "unreadable");
-        setStatus(note ? note.text : `Added ${file.name}.`);
-      } catch (error) {
-        state.errors.push(`${file.name}: ${error.message}`);
-        setStatus(`Couldn't read ${file.name}. ${error.message}`);
-      }
-    }
-    await reload();
+    await ensureCluesSet();
+    await addFiles(state.cluesSetId, files);
   });
 });
 
-$("add-paste").addEventListener("click", async () => {
-  const text = $("paste").value.trim();
-  if (!text) return;
-  const count = state.files.filter((file) => file.name.startsWith("Pasted notes")).length;
-  const name = count ? `Pasted notes ${count + 1}.txt` : "Pasted notes.txt";
-  await ingestBytes(state.db, state.setId, name, new TextEncoder().encode(text));
-  $("paste").value = "";
-  setStatus(`Added ${name}.`);
-  await reload();
+$("add-paste").addEventListener("click", () => addPaste(state.setId, state.files, "paste"));
+
+$("clues-add-paste").addEventListener("click", async () => {
+  await ensureCluesSet();
+  await addPaste(state.cluesSetId, state.cluesFiles, "clues-paste");
 });
 
 $("add-set").addEventListener("click", async () => {
   const name = $("set-name").value.trim();
   if (!name) return;
-  const created = await createSet(state.db, name);
-  state.sets = await listSets(state.db);
+  const created = await createSet(state.db, name, "ordered");
+  await refreshSetLists();
   state.setId = created.id;
   localStorage.setItem("lp.activeSet", created.id);
   $("set-name").value = "";
+  if (loadSettings(localStorage).cluesMaterial !== "own") state.materialStack = [];
+  await reload();
+});
+
+$("clues-add-set").addEventListener("click", async () => {
+  const name = $("clues-set-name").value.trim();
+  if (!name) return;
+  const created = await createSet(state.db, name, "clues");
+  await refreshSetLists();
+  state.cluesSetId = created.id;
+  localStorage.setItem("lp.activeCluesSet", created.id);
+  $("clues-set-name").value = "";
   state.materialStack = [];
-  state.suggestionStack = [];
   await reload();
 });
 
 $("set-select").addEventListener("change", async () => {
   state.setId = $("set-select").value;
   localStorage.setItem("lp.activeSet", state.setId);
+  if (loadSettings(localStorage).cluesMaterial !== "own") state.materialStack = [];
+  await reload();
+});
+
+$("clues-set-select").addEventListener("change", async () => {
+  state.cluesSetId = $("clues-set-select").value;
+  localStorage.setItem("lp.activeCluesSet", state.cluesSetId);
   state.materialStack = [];
-  state.suggestionStack = [];
-  state.lastSig = "";
   await reload();
 });
 
 $("delete-set").addEventListener("click", async () => {
   await deleteSet(state.db, state.setId);
-  state.sets = await listSets(state.db);
-  if (!state.sets.length) state.sets = [await createSet(state.db, "This talk")];
-  state.setId = state.sets[0].id;
-  localStorage.setItem("lp.activeSet", state.setId);
+  await ensureOrderedSet();
+  if (loadSettings(localStorage).cluesMaterial !== "own") state.materialStack = [];
+  await reload();
+});
+
+$("clues-delete-set").addEventListener("click", async () => {
+  if (state.cluesSetId) await deleteSet(state.db, state.cluesSetId);
+  await ensureCluesSet();
   state.materialStack = [];
-  state.suggestionStack = [];
+  await reload();
+});
+
+$("clues-same").addEventListener("click", async () => {
+  saveSettings(localStorage, { cluesMaterial: "same" });
+  state.materialStack = [];
+  await reload();
+});
+
+$("clues-own").addEventListener("click", async () => {
+  saveSettings(localStorage, { cluesMaterial: "own" });
+  await ensureCluesSet();
+  state.materialStack = [];
   await reload();
 });
 
@@ -945,13 +866,10 @@ $("new-session").addEventListener("click", async () => {
     listener.stop();
     state.listening = false;
     state.mode = "idle";
-    clearTimeout(state.timer);
   }
   state.finalText = "";
   state.interim = "";
   state.session = null;
-  state.hasShown = false;
-  state.lastSig = "";
   state.stepIndex = 0;
   state.stepHold = null;
   state.orderedRemainingMs = null;
@@ -960,8 +878,6 @@ $("new-session").addEventListener("click", async () => {
   state.materialStack = [];
   state.clueQuery = "";
   clearTimeout(state.clueTimer);
-  state.suggestionStack = [];
-  state.suggestionError = "";
   state.live = false;
   state.setupOpen = false;
   state.statusText = "";
@@ -982,42 +898,9 @@ $("close-settings").addEventListener("click", () => {
   $("stage").hidden = false;
 });
 
-for (const id of ["api-key", "base-url", "model", "stt-base-url", "stt-key", "stt-model"]) {
+for (const id of ["stt-base-url", "stt-key", "stt-model"]) {
   $(id).addEventListener("change", collectSettings);
 }
-
-$("test-connection").addEventListener("click", async () => {
-  const settings = collectSettings();
-  if (!settings.apiKey) {
-    $("settings-status").textContent = "Paste the API key first.";
-    return;
-  }
-  $("settings-status").textContent = "Asking Grok…";
-  try {
-    const probe = buildProbeRequest(settings);
-    const response = await fetch(probe.url, {
-      method: "POST",
-      headers: probe.headers,
-      body: JSON.stringify(probe.body),
-    });
-    if (!response.ok) {
-      const error = new Error("probe");
-      error.status = response.status;
-      error.detail = (await response.text()).slice(0, 160);
-      $("settings-status").textContent = explainProviderError(error);
-      return;
-    }
-    $("settings-status").textContent = "Grok answered. You're set.";
-  } catch (error) {
-    $("settings-status").textContent = explainProviderError(error);
-  }
-});
-
-$("forget-settings").addEventListener("click", () => {
-  forgetSettings(localStorage);
-  applySettingsToForm();
-  $("settings-status").textContent = "The key is gone from this device.";
-});
 
 $("open-setup").addEventListener("click", () => {
   state.setupOpen = true;
@@ -1026,23 +909,14 @@ $("open-setup").addEventListener("click", () => {
 
 $("close-setup").addEventListener("click", () => {
   state.setupOpen = false;
-  $("sources").open = false;
+  $("ordered-sources").open = false;
+  $("clues-sources").open = false;
   renderChrome();
 });
 
 $("dismiss-hint").addEventListener("click", () => {
   localStorage.setItem("lp.installHint", "1");
   $("install-hint").hidden = true;
-});
-
-window.addEventListener("offline", () => {
-  state.suggestionError = "You're offline. Your notes still work. Grok suggestions need the internet.";
-  renderPanes();
-});
-
-window.addEventListener("online", () => {
-  if (state.suggestionError.startsWith("You're offline")) state.suggestionError = "";
-  renderPanes();
 });
 
 document.addEventListener("visibilitychange", () => {
@@ -1066,18 +940,20 @@ window.__prompter = {
     persistPrep();
   },
   refresh: () => refresh(),
-  showPane,
   collapseSources() {
-    $("sources").open = false;
+    $("ordered-sources").open = false;
+    $("clues-sources").open = false;
   },
   snapshot() {
     return {
-      material: $("pane-material").innerText,
-      suggestions: $("pane-suggestions").innerText,
+      ordered: $("pane-ordered").innerText,
+      clues: $("pane-clues").innerText,
+      material: $("pane-clues").innerText,
       files: state.files.map((file) => file.name),
+      cluesFiles: state.cluesFiles.map((file) => file.name),
+      cluesMaterial: loadSettings(localStorage).cluesMaterial,
       errors: state.errors.slice(),
       mode: state.mode,
-      promptMode: state.promptMode,
       step: state.steps.length ? `Step ${state.stepIndex + 1} of ${state.steps.length}` : "",
       live: document.querySelector(".app").classList.contains("is-live"),
       alert: $("live-alert").textContent,
@@ -1085,13 +961,6 @@ window.__prompter = {
     };
   },
 };
-
-for (const [id, mode] of [
-  ["mode-ordered", "ordered"],
-  ["mode-clues", "clues"],
-]) {
-  $(id).addEventListener("click", () => setPromptMode(mode));
-}
 
 $("advance-speak").addEventListener("click", () => {
   saveSettings(localStorage, { orderedAdvance: "speak" });
@@ -1134,7 +1003,6 @@ $("ordered-seconds").addEventListener("input", () => {
 
 async function init() {
   loadPrep();
-  state.promptMode = loadSettings(localStorage).promptMode;
   applySettingsToForm();
   if (!isStandalone() && localStorage.getItem("lp.installHint") !== "1") {
     $("install-hint").hidden = false;
@@ -1142,11 +1010,10 @@ async function init() {
   renderChrome();
   renderPanes();
   state.db = await openDb();
-  state.sets = await listSets(state.db);
-  if (!state.sets.length) state.sets = [await createSet(state.db, "This talk")];
-  const saved = localStorage.getItem("lp.activeSet");
-  state.setId = state.sets.some((set) => set.id === saved) ? saved : state.sets[0].id;
-  localStorage.setItem("lp.activeSet", state.setId);
+  await ensureOrderedSet();
+  if (loadSettings(localStorage).cluesMaterial === "own" || localStorage.getItem("lp.activeCluesSet")) {
+    await ensureCluesSet();
+  }
   await reload();
   window.__prompter.ready = true;
 }

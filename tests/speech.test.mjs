@@ -86,7 +86,7 @@ test("a blocked recognizer falls back only when a transcription address exists",
     Recognition: FakeRecognition,
     schedule: (fn) => fn,
     clear() {},
-    getSettings: () => ({ sttBaseUrl: "https://example.test/v1", apiKey: "test-key-not-real" }),
+    getSettings: () => ({ sttBaseUrl: "https://example.test/v1", sttApiKey: "test-key-not-real" }),
     onStatus: (status) => statuses.push(status),
     recordClip: async () => {
       recorded.push("clip");
@@ -114,7 +114,7 @@ test("without live captions the app records clips for an OpenAI-compatible trans
       return fn;
     },
     clear() {},
-    getSettings: () => ({ sttBaseUrl: "https://example.test/v1", apiKey: "test-key-not-real", sttModel: "whisper-1" }),
+    getSettings: () => ({ sttBaseUrl: "https://example.test/v1", sttApiKey: "test-key-not-real", sttModel: "whisper-1" }),
     onFinal: (text) => finals.push(text),
     recordClip: async () => {
       recorded += 1;
@@ -151,7 +151,7 @@ test("transcription reads the text field", async () => {
     {
       fetchImpl: async () => new Response(JSON.stringify({ text: "  hello  " }), { status: 200 }),
     },
-    { sttBaseUrl: "https://example.test/v1", apiKey: "k", sttModel: "whisper-1" },
+    { sttBaseUrl: "https://example.test/v1", sttApiKey: "k", sttModel: "whisper-1" },
     new Blob(["a"], { type: "audio/mp4" }),
   );
   assert.equal(text, "hello");

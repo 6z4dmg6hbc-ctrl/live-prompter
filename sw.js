@@ -2,7 +2,7 @@
  * Precache the app shell. Bump CACHE_VERSION when any cached file changes
  * so installed copies drop the old cache and pick up the new files.
  */
-const CACHE_VERSION = "live-prompter-v6";
+const CACHE_VERSION = "live-prompter-v7";
 
 const ASSETS = [
   "./",
@@ -19,7 +19,6 @@ const ASSETS = [
   "./lib/parse.js",
   "./lib/snappy.js",
   "./lib/iwa.js",
-  "./lib/suggest.js",
   "./lib/settings.js",
   "./lib/session.js",
   "./lib/speech.js",
@@ -69,7 +68,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const request = event.request;
-  // Never cache POST (or any non-GET). Grok and transcription requests must reach the network.
+  // Never cache POST (or any non-GET). Transcription requests must reach the network.
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);

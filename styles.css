@@ -8,7 +8,6 @@
   --amber: #e0a84a;
   --amber-ink: #1a1408;
   --material: #241c12;
-  --grok: #15202b;
   --blue: #8eb6ff;
   --warning: #ff7b72;
   --pause: #c4524a;
@@ -251,43 +250,46 @@ textarea { min-height: 76px; resize: vertical; }
 
 .grow { flex: 1; min-width: 140px; }
 
-.pane-switch {
-  display: flex;
-  gap: 8px;
-  padding: 0 16px 8px;
-}
-
-.pane-switch button {
-  flex: 1;
-  min-height: 44px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--muted);
-  font-weight: 700;
-}
-
-.pane-switch button[aria-selected="true"] {
-  background: #2a2418;
-  color: var(--text);
-}
-
 .panes {
   flex: 1;
   min-height: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
   padding: 0 16px;
 }
 
 .pane {
-  display: none;
-  flex: 1;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   padding-bottom: 8px;
 }
 
-.pane.active { display: flex; flex-direction: column; }
+.clues-material-choice {
+  display: grid;
+  gap: 8px;
+  margin: 0 16px 12px;
+}
+
+.clues-material-choice button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 700;
+  text-align: left;
+  padding: 8px 12px;
+}
+
+.clues-material-choice button[aria-checked="true"] {
+  background: #2a2418;
+  color: var(--text);
+  border-color: var(--amber);
+}
 
 .pane h2 {
   margin: 0 0 8px;
@@ -297,40 +299,7 @@ textarea { min-height: 76px; resize: vertical; }
   color: var(--muted);
 }
 
-.prompt-mode {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 0 16px 8px;
-}
-
-.prompt-mode button {
-  min-height: 48px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--muted);
-  font-weight: 750;
-  padding: 6px 10px;
-}
-
-.prompt-mode button small {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
-  font-weight: 550;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--muted);
-}
-
-.prompt-mode button[aria-checked="true"] {
-  background: #2a2418;
-  color: var(--text);
-  border-color: var(--amber);
-}
-
-.mode-hint { margin-top: 0; }
+.mode-hint { margin: 0 16px 8px; }
 
 .ordered-settings, .clues-settings { margin: 0 16px 12px; }
 
@@ -517,11 +486,6 @@ textarea { min-height: 76px; resize: vertical; }
   padding: 12px 14px;
 }
 
-#pane-suggestions .card {
-  border-left-color: var(--blue);
-  background: var(--grok);
-}
-
 .card.warning { border-left-color: var(--warning); }
 
 .card.faded { opacity: 0.55; }
@@ -649,22 +613,18 @@ textarea { min-height: 76px; resize: vertical; }
   margin-top: 0;
 }
 
-.app.is-live .pane-switch { order: 2; flex: 0 0 auto; padding-bottom: 4px; }
-
-.app.is-live .pane-switch button { min-height: 40px; }
-
 .app.is-live .panes {
-  order: 3;
+  order: 2;
   flex: 1 1 auto;
   min-height: 0;
 }
 
 .app.is-live .controls {
-  order: 4;
+  order: 3;
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-areas: "stop stop" "freq freq" "now export";
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "stop export";
   align-items: center;
 }
 
@@ -674,21 +634,10 @@ textarea { min-height: 76px; resize: vertical; }
   width: 100%;
 }
 
-.app.is-live .frequency {
-  grid-area: freq;
-  min-width: 0;
-  white-space: nowrap;
-}
-
-.app.is-live #update-now,
 .app.is-live #export {
-  grid-area: auto;
-  width: 100%;
+  grid-area: export;
+  width: auto;
 }
-
-.app.is-live #update-now { grid-area: now; }
-
-.app.is-live #export { grid-area: export; }
 
 .app.is-live #status { display: none; }
 
@@ -699,33 +648,73 @@ textarea { min-height: 76px; resize: vertical; }
   font-size: 22px;
 }
 
+@media (max-width: 699px) and (orientation: portrait) {
+  .app.is-live .transcript { max-height: 5.4em; }
+  .panes {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 8px;
+  }
+  .card-text { font-size: 18px; }
+  .step-title { font-size: 20px; }
+  .step-card.upcoming .step-title { font-size: 17px; }
+  .step-points li { font-size: 16px; }
+  .clue-search input, .clue-search button { min-height: 36px; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .masthead { padding: 4px 12px 2px; gap: 8px; }
+  .masthead h1 { font-size: 18px; }
+  .mark { width: 28px; height: 28px; }
+  .mode { font-size: 12px; }
+  .icon-button, .secondary { min-height: 36px; }
+  .icon-button { width: 36px; height: 36px; }
+  .app.is-live .transcript {
+    max-height: 2.7em;
+    margin: 0 12px;
+    padding-top: 4px;
+    font-size: 14px;
+  }
+  .app.is-live .panes {
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .pane { padding-bottom: 4px; }
+  .pane h2 { margin-bottom: 4px; }
+  .step-progress { font-size: 13px; }
+  .step-indicator { display: none; }
+  .step-card { padding: 8px 10px; margin-bottom: 6px; border-radius: 10px; }
+  .step-title { font-size: 16px; }
+  .step-card.upcoming .step-title { font-size: 15px; }
+  .step-points { margin-top: 4px; }
+  .step-points li { margin: 2px 0; font-size: 14px; }
+  .step-preview { font-size: 13px; }
+  .step-nav { padding-top: 2px; }
+  .step-nav button { min-height: 36px; }
+  .clue-search { margin-bottom: 4px; }
+  .clue-search input, .clue-search button { min-height: 32px; font-size: 14px; }
+  .pane-kicker { display: none; }
+  .card { padding: 8px 10px; border-radius: 10px; }
+  .card-text { font-size: 15px; }
+  .source { font-size: 12px; }
+  .pin { min-height: 28px; }
+  .app.is-live .controls { padding: 6px 12px 8px; }
+  .app.is-live .listen { min-height: 44px; font-size: 18px; }
+}
+
 @media (min-width: 768px) and (min-height: 700px) {
   .prep { grid-template-columns: 1fr 1fr; }
-  .pane-switch {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-  }
   .panes {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
   }
-  .pane { display: flex; flex-direction: column; }
   .card-text { font-size: 26px; }
   .step-title { font-size: 28px; }
   .step-card.upcoming .step-title { font-size: 22px; }
   .step-points li { font-size: 22px; }
   .listen { flex: 0 0 240px; }
   .controls { flex-wrap: nowrap; }
-  .app.is-live .controls {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: "stop stop stop" "freq now export";
-  }
-  .app.is-live #update-now,
-  .app.is-live #export { width: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101410">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Live Prompter listens while you talk and shows notes from your files beside short Grok suggestions.">
+  <meta name="description" content="Live Prompter listens while you talk and shows Ordered notes beside Clues from your files.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -42,38 +42,22 @@
         <h2 id="settings-heading">Settings</h2>
         <button type="button" class="text-toggle" id="close-settings">Done</button>
       </div>
-      <p class="settings-note">The key stays on this device. It is not part of the app, and nothing is sent until you start listening or tap Test Grok.</p>
+      <p class="settings-note">Live captions use the phone's own dictation. These fields are only for the fallback when captions are unavailable. The transcription key stays on this device.</p>
       <div class="card-form">
-        <label class="field">
-          <span>Grok API key</span>
-          <input id="api-key" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste the key from console.x.ai">
-        </label>
-        <label class="field">
-          <span>Connection address</span>
-          <input id="base-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://api.x.ai/v1">
-        </label>
-        <label class="field">
-          <span>Model</span>
-          <input id="model" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="grok-4.7">
-        </label>
         <label class="field">
           <span>Transcription address (only if live captions are unavailable)</span>
           <input id="stt-base-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Leave blank to use live captions">
         </label>
         <label class="field">
           <span>Transcription key</span>
-          <input id="stt-key" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Leave blank to reuse the Grok key">
+          <input id="stt-key" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Key for the transcription service">
         </label>
         <label class="field">
           <span>Transcription model</span>
           <input id="stt-model" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="whisper-1">
         </label>
       </div>
-      <p class="hint">Leave the connection address as it is for Grok. Change it only if someone gave you a proxy address, or for another OpenAI-compatible server. Grok does not accept the short recordings, so the transcription address is a different service.</p>
-      <div class="settings-actions">
-        <button type="button" class="secondary" id="test-connection">Test Grok</button>
-        <button type="button" class="quiet" id="forget-settings">Forget key</button>
-      </div>
+      <p class="hint">Leave the transcription address blank when live captions work. Clip transcription needs its own address and key.</p>
       <p id="settings-status" class="status" role="status"></p>
     </section>
 
@@ -93,17 +77,7 @@
           <input id="audience" type="text" placeholder="Who is in the room" enterkeyhint="done">
         </label>
       </div>
-      <div class="prompt-mode setup-mode" role="radiogroup" aria-label="Prompting mode">
-        <button type="button" id="mode-ordered" role="radio" aria-checked="false">
-          Ordered
-          <small>Start to end</small>
-        </button>
-        <button type="button" id="mode-clues" role="radio" aria-checked="true">
-          Clues
-          <small>In the moment</small>
-        </button>
-      </div>
-      <p class="hint mode-hint">Ordered walks your notes from the first point to the last. Clues pulls whatever matches what you are saying. Pick one here. The live screen shows only that mode.</p>
+      <p class="hint mode-hint">Ordered walks the talk from the first point to the last. Clues pulls the notes that match what you are saying. Both stay on screen while you listen.</p>
       <div id="clues-settings" class="clues-settings">
         <label class="clue-toggle">
           <input id="clues-auto" type="checkbox" checked>
@@ -114,7 +88,7 @@
           <button type="button" id="clues-focus-context" role="radio" aria-checked="true">Recent context</button>
         </div>
       </div>
-      <div id="ordered-settings" class="ordered-settings" hidden>
+      <div id="ordered-settings" class="ordered-settings">
         <div class="advance-choice" role="radiogroup" aria-label="How Ordered advances">
           <button type="button" id="advance-speak" role="radio" aria-checked="true">Wait until I speak through it</button>
           <button type="button" id="advance-timed" role="radio" aria-checked="false">Timed</button>
@@ -127,8 +101,8 @@
         </label>
       </div>
 
-      <details id="sources" class="sources">
-        <summary><span id="sources-summary">No documents yet</span></summary>
+      <details id="ordered-sources" class="sources">
+        <summary>Ordered material · <span id="sources-summary">No documents yet</span></summary>
         <p class="hint">On iPhone, Safari can't hand over a whole folder. Select the files you want. Pages, Keynote, Numbers, Word, PDF, and text files all work. If a file has no readable text, it stays in the set and Live Prompter asks you to export it as PDF or Word. iCloud Drive, OneDrive, and Google Drive show up in the Files list.</p>
         <div class="source-row">
           <label class="field grow">
@@ -158,15 +132,46 @@
           <button type="button" class="quiet" id="new-session">Start a fresh session</button>
         </div>
       </details>
+
+      <div class="clues-material-choice" role="radiogroup" aria-label="Clues material">
+        <button type="button" id="clues-same" role="radio" aria-checked="true">Use the same material as Ordered</button>
+        <button type="button" id="clues-own" role="radio" aria-checked="false">Use its own material</button>
+      </div>
+      <details id="clues-sources" class="sources" hidden>
+        <summary>Clues material · <span id="clues-sources-summary">No documents yet</span></summary>
+        <p class="hint">These files are only for Clues. Adding or removing one does not change the Ordered material. The same file types work here.</p>
+        <div class="source-row">
+          <label class="field grow">
+            <span>Clues set</span>
+            <select id="clues-set-select"></select>
+          </label>
+          <label class="field grow">
+            <span>New Clues set</span>
+            <input id="clues-set-name" type="text" placeholder="Background notes" enterkeyhint="done">
+          </label>
+          <button type="button" class="secondary" id="clues-add-set">Add set</button>
+        </div>
+        <div class="source-row">
+          <label class="file-picker">
+            <input id="clues-documents" type="file" multiple>
+            <span>Add Clues documents</span>
+          </label>
+          <button type="button" class="quiet" id="clues-delete-set">Delete this set</button>
+        </div>
+        <ul id="clues-file-list" class="file-list"></ul>
+        <label class="field">
+          <span>Paste Clues notes</span>
+          <textarea id="clues-paste" rows="3" placeholder="Paste a note for Clues"></textarea>
+        </label>
+        <div class="source-row">
+          <button type="button" class="secondary" id="clues-add-paste">Add pasted notes</button>
+        </div>
+      </details>
       </div>
 
-      <div class="pane-switch" role="tablist" aria-label="Prompter panes">
-        <button type="button" id="tab-material" role="tab" aria-selected="true" aria-controls="pane-material">From your material</button>
-        <button type="button" id="tab-suggestions" role="tab" aria-selected="false" aria-controls="pane-suggestions">Grok suggestions</button>
-      </div>
       <div id="panes" class="panes">
-        <section id="pane-material" class="pane active" role="tabpanel" aria-labelledby="tab-material"></section>
-        <section id="pane-suggestions" class="pane" role="tabpanel" aria-labelledby="tab-suggestions"></section>
+        <section id="pane-ordered" class="pane" aria-label="Ordered"></section>
+        <section id="pane-clues" class="pane" aria-label="Clues"></section>
       </div>
 
       <section id="transcript" class="transcript" aria-live="polite">
@@ -177,11 +182,6 @@
 
       <div class="controls">
         <button type="button" id="listen" class="listen" aria-pressed="false">Start listening</button>
-        <label class="frequency">Update every
-          <input id="frequency" type="range" min="8" max="60" step="1" value="15">
-          <span id="frequency-value">15s</span>
-        </label>
-        <button type="button" class="secondary" id="update-now">Update now</button>
         <button type="button" class="secondary" id="export">Export notes</button>
       </div>
       <p id="status" class="status" role="status"></p>

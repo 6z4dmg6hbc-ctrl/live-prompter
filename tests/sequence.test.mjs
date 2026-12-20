@@ -249,22 +249,18 @@ test("timed advance ticks, pauses, and manual Prev or Next resets the countdown"
   assert.match(orderedIndicator({ advance: "timed", remainingMs: 44000, listening: false }), /^Paused · 0:44$/);
 });
 
-test("setup hides the unused mode and the ordered-only timer", () => {
-  const clues = setupVisibility({ promptMode: "clues", orderedAdvance: "timed" });
-  assert.equal(clues.modeSelector, true);
-  assert.equal(clues.liveModeToggle, false);
-  assert.equal(clues.orderedSettings, false);
-  assert.equal(clues.orderedSeconds, false);
-  assert.equal(clues.cluesSettings, true);
-
-  const speak = setupVisibility({ promptMode: "ordered", orderedAdvance: "speak" });
+test("setup keeps Ordered and Clues controls, and shows the timer only for timed advance", () => {
+  const speak = setupVisibility({ orderedAdvance: "speak" });
+  assert.equal(speak.modeSelector, false);
+  assert.equal(speak.liveModeToggle, false);
   assert.equal(speak.orderedSettings, true);
+  assert.equal(speak.cluesSettings, true);
   assert.equal(speak.orderedSeconds, false);
   assert.equal(speak.orderedSpeakNote, true);
-  assert.equal(speak.cluesSettings, false);
-  assert.equal(speak.liveModeToggle, false);
 
-  const timed = setupVisibility({ promptMode: "ordered", orderedAdvance: "timed" });
+  const timed = setupVisibility({ orderedAdvance: "timed" });
+  assert.equal(timed.orderedSettings, true);
+  assert.equal(timed.cluesSettings, true);
   assert.equal(timed.orderedSeconds, true);
   assert.equal(timed.orderedSpeakNote, false);
 });

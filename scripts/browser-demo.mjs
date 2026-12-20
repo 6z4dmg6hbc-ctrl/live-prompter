@@ -11,30 +11,8 @@ const artifacts = "/opt/cursor/artifacts";
 const transcript =
   "Good morning. Last July the Riverside tie reached one hundred twelve MVA. I plan to run the transformer at ninety five percent of nameplate through August. Should we approve the outage window?";
 
-const suggestions = {
-  suggestions: [
-    {
-      kind: "warning",
-      text: "Your notes cap continuous loading at 80 percent of nameplate. You just said ninety five percent.",
-    },
-    {
-      kind: "answer",
-      text: "The decision in your outline is a two-week outage window in September for the Riverside tie.",
-    },
-    {
-      kind: "next",
-      text: "You have not mentioned the spare transformer. The lead time in your notes is 16 months.",
-    },
-    {
-      kind: "wording",
-      text: "Say one hundred twelve MVA against a one hundred thirty MVA nameplate.",
-    },
-  ],
-};
-
 function startServer() {
-  const child = spawn("python3", ["scripts/serve.py", "--port", String(port)], { cwd: root, stdio: "inherit" });
-  return child;
+  return spawn("python3", ["scripts/serve.py", "--port", String(port)], { cwd: root, stdio: "inherit" });
 }
 
 async function waitFor(url) {
@@ -75,33 +53,13 @@ async function main() {
     page.on("console", (message) => {
       if (message.type() === "error") console.error("CONSOLE", message.text());
     });
-    await page.evaluateOnNewDocument((payload) => {
+    await page.evaluateOnNewDocument(() => {
       try {
-        localStorage.setItem(
-          "lp.settings",
-          JSON.stringify({
-            apiKey: "test-key-not-real",
-            baseUrl: "https://api.x.ai/v1",
-            model: "grok-4.7",
-            sttBaseUrl: "",
-            sttApiKey: "",
-            sttModel: "whisper-1",
-            frequencySec: 15,
-          }),
-        );
         localStorage.setItem("lp.installHint", "1");
       } catch {
         // The script also runs on about:blank, which has no storage.
       }
-      const original = window.fetch.bind(window);
-      window.fetch = async (url, options) => {
-        if (String(url).includes("/chat/completions")) {
-          const sse = `data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(payload) } }] })}\n\ndata: [DONE]\n\n`;
-          return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
-        }
-        return original(url, options);
-      };
-    }, suggestions);
+    });
 
     await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await page.goto(base, { waitUntil: "domcontentloaded" });
@@ -126,35 +84,33 @@ async function main() {
       window.__prompter.setTranscript(spoken);
       window.__prompter.collapseSources();
     }, transcript);
+    await page.click("#listen");
     await page.evaluate(() => window.__prompter.refresh());
     await page.waitForFunction(() => {
       const snap = window.__prompter.snapshot();
-      return /112|MVA/.test(snap.material) && /80 percent/.test(snap.suggestions);
+      return snap.live && /Step \d+ of \d+/.test(snap.ordered) && /112|MVA/.test(snap.clues);
     }, { timeout: 15000 });
     await new Promise((resolve) => setTimeout(resolve, 500));
-    const iphoneMaterial = await saveShot(page, "iphone-material.png");
-    await page.click("#tab-suggestions");
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    const iphoneSuggestions = await saveShot(page, "iphone-suggestions.png");
+    const iphone = await saveShot(page, "iphone-both.png");
     await page.setViewport({ width: 1194, height: 834, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     await new Promise((resolve) => setTimeout(resolve, 300));
     const both = await page.evaluate(() => {
-      const material = document.querySelector("#pane-material").getBoundingClientRect();
-      const suggestions = document.querySelector("#pane-suggestions").getBoundingClientRect();
+      const ordered = document.querySelector("#pane-ordered").getBoundingClientRect();
+      const clues = document.querySelector("#pane-clues").getBoundingClientRect();
       return {
-        material: material.width,
-        suggestions: suggestions.width,
+        ordered: ordered.width,
+        clues: clues.width,
         text: window.__prompter.snapshot(),
       };
     });
-    if (both.material < 200 || both.suggestions < 200) {
-      throw new Error(`iPad panes were not side by side: ${both.material} / ${both.suggestions}`);
+    if (both.ordered < 200 || both.clues < 200) {
+      throw new Error(`iPad panes were not side by side: ${both.ordered} / ${both.clues}`);
     }
-    if (!/112|MVA/.test(both.text.material) || !/80 percent/.test(both.text.suggestions)) {
+    if (!/Step \d+ of \d+/.test(both.text.ordered) || !/112|MVA/.test(both.text.clues)) {
       throw new Error(`Panes were not filled: ${JSON.stringify(both.text)}`);
     }
     const ipad = await saveShot(page, "ipad-both.png");
-    console.log(JSON.stringify({ iphoneMaterial, iphoneSuggestions, ipad, files: both.text.files, errors: both.text.errors }, null, 2));
+    console.log(JSON.stringify({ iphone, ipad, files: both.text.files, errors: both.text.errors }, null, 2));
   } finally {
     if (browser) await browser.close();
     server.kill("SIGTERM");
