@@ -245,8 +245,10 @@ test("timed advance ticks, pauses, and manual Prev or Next resets the countdown"
   assert.equal(manual.index, 1);
   assert.equal(manual.remainingMs, durationMs);
   assert.equal(orderedIndicator({ advance: "speak", remainingMs: 1000, listening: true }), "Advances when you talk through this");
+  assert.equal(orderedIndicator({ advance: "speak", remainingMs: 1000, listening: false, live: true }), "Listening is off. Use Prev or Next.");
   assert.match(orderedIndicator({ advance: "timed", remainingMs: 44000, listening: true }), /^Next in 0:44$/);
   assert.match(orderedIndicator({ advance: "timed", remainingMs: 44000, listening: false }), /^Paused · 0:44$/);
+  assert.match(orderedIndicator({ advance: "timed", remainingMs: 44000, listening: false, live: true }), /^Next in 0:44$/);
 });
 
 test("setup keeps Ordered and Clues controls, and shows the timer only for timed advance", () => {

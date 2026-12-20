@@ -56,7 +56,7 @@ async function prepare(page) {
   });
 }
 
-async function loadTalk(page, base) {
+async function loadNotes(page, base) {
   await page.goto(base, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__prompter && window.__prompter.ready);
   const grok = await page.evaluate(() => ({
@@ -77,6 +77,10 @@ async function loadTalk(page, base) {
     window.__prompter.collapseSources();
     window.__prompter.setTranscript(spoken);
   }, transcript);
+}
+
+async function loadTalk(page, base) {
+  await loadNotes(page, base);
   await page.click("#listen");
   await page.waitForFunction(() => {
     const snap = window.__prompter.snapshot();
@@ -164,13 +168,90 @@ async function main() {
     const page = await phone.newPage();
     await prepare(page);
     await applyInsets(page, { top: 47, left: 0, bottom: 34, right: 0 });
-    await loadTalk(page, base);
-    const iphone = await metrics(page);
+    await loadNotes(page, base);
+    await page.evaluate(() => {
+      window.__prompter.setTranscript("");
+      document.querySelector("#stage").scrollTop = document.querySelector("#stage").scrollHeight;
+    });
+    const setupQuiet = await page.evaluate(() => {
+      const button = document.querySelector("#open-prompts").getBoundingClientRect();
+      return {
+        label: document.querySelector("#open-prompts").textContent,
+        top: Math.round(button.top),
+        bottom: Math.round(button.bottom),
+        viewport: window.innerHeight,
+      };
+    });
+    if (setupQuiet.label !== "Open prompts without listening" || setupQuiet.bottom > setupQuiet.viewport + 1 || setupQuiet.top < 0) {
+      throw new Error(`Setup did not show the no-listening button: ${JSON.stringify(setupQuiet)}`);
+    }
+    const setupQuietShot = await saveShot(page, "iphone-setup-open-prompts.png");
+    await page.click("#open-prompts");
+    await page.waitForFunction(() => document.querySelector(".app").classList.contains("prompts-quiet"));
+    await page.fill("#clue-query", "Riverside");
+    await page.waitForFunction(() => /Riverside/i.test(document.querySelector("#pane-clues").innerText));
+    await page.waitForTimeout(450);
+    const quietPhone = await page.evaluate(() => ({
+      mode: document.querySelector("#listen-mode").textContent,
+      indicator: document.querySelector("#step-indicator")?.textContent || "",
+      listen: document.querySelector("#listen").textContent,
+      hearing: document.querySelector("#hearing-listen").textContent,
+      orderedTop: document.querySelector("#pane-ordered").getBoundingClientRect().top,
+      cluesTop: document.querySelector("#pane-clues").getBoundingClientRect().top,
+      cardOpacity: getComputedStyle(document.querySelector("#pane-clues .card")).opacity,
+      setupBg: getComputedStyle(document.querySelector("#open-setup")).backgroundColor,
+    }));
+    if (quietPhone.mode !== "Listening off" || quietPhone.listen !== "Start listening" || quietPhone.hearing !== "Start listening") {
+      throw new Error(`iPhone quiet prompts were incomplete: ${JSON.stringify(quietPhone)}`);
+    }
+    if (!/Prev or Next/.test(quietPhone.indicator) || quietPhone.orderedTop >= quietPhone.cluesTop) {
+      throw new Error(`iPhone quiet Ordered layout failed: ${JSON.stringify(quietPhone)}`);
+    }
+    if (quietPhone.cardOpacity !== "1" || quietPhone.setupBg === "rgb(224, 168, 74)") {
+      throw new Error(`iPhone quiet prompts were not readable: ${JSON.stringify(quietPhone)}`);
+    }
+    const quietPhoneShot = await saveShot(page, "iphone-prompts-quiet.png");
+    await phone.close();
+
+    const quietPadContext = await browser.newContext({
+      ...devices["iPad Pro 11"],
+      viewport: { width: 834, height: 1194 },
+    });
+    const quietPad = await quietPadContext.newPage();
+    await prepare(quietPad);
+    await applyInsets(quietPad, { top: 24, left: 0, bottom: 20, right: 0 });
+    await loadNotes(quietPad, base);
+    await quietPad.evaluate(() => window.__prompter.setTranscript(""));
+    await quietPad.click("#open-prompts");
+    await quietPad.waitForFunction(() => document.querySelector(".app").classList.contains("prompts-quiet"));
+    await quietPad.fill("#clue-query", "Riverside");
+    await quietPad.waitForFunction(() => /Riverside/i.test(document.querySelector("#pane-clues").innerText));
+    await quietPad.waitForTimeout(450);
+    const quietPadLayout = await quietPad.evaluate(() => ({
+      mode: document.querySelector("#listen-mode").textContent,
+      orderedLeft: document.querySelector("#pane-ordered").getBoundingClientRect().left,
+      cluesLeft: document.querySelector("#pane-clues").getBoundingClientRect().left,
+    }));
+    if (quietPadLayout.mode !== "Listening off" || quietPadLayout.orderedLeft >= quietPadLayout.cluesLeft) {
+      throw new Error(`iPad quiet prompts were incomplete: ${JSON.stringify(quietPadLayout)}`);
+    }
+    const quietPadShot = await saveShot(quietPad, "ipad-prompts-quiet.png");
+    await quietPadContext.close();
+
+    const phoneLive = await browser.newContext({
+      ...devices["iPhone 14"],
+      viewport: { width: 390, height: 844 },
+    });
+    const livePage = await phoneLive.newPage();
+    await prepare(livePage);
+    await applyInsets(livePage, { top: 47, left: 0, bottom: 34, right: 0 });
+    await loadTalk(livePage, base);
+    const iphone = await metrics(livePage);
     if (parseFloat(iphone.paddingTop) < 47 || parseFloat(iphone.paddingBottom) < 34) {
       throw new Error(`Safe area was not applied: ${iphone.paddingTop} ${iphone.paddingBottom}`);
     }
     assertBothVisible(iphone, "iPhone portrait", { sideBySide: false });
-    const portraitClip = await page.evaluate(() => {
+    const portraitClip = await livePage.evaluate(() => {
       const card = document.querySelector(".step-card.current").getBoundingClientRect();
       const scroll = document.querySelector(".step-scroll").getBoundingClientRect();
       return { cardBottom: Math.round(card.bottom), scrollBottom: Math.round(scroll.bottom) };
@@ -178,39 +259,39 @@ async function main() {
     if (portraitClip.cardBottom > portraitClip.scrollBottom + 1) {
       throw new Error(`iPhone portrait clipped the current Ordered point: ${JSON.stringify(portraitClip)}`);
     }
-    const iphoneShot = await saveShot(page, "iphone-live-portrait.png");
+    const iphoneShot = await saveShot(livePage, "iphone-live-portrait.png");
 
-    await page.click("#open-setup");
-    await page.evaluate(() => { document.querySelector("#setup-panel").scrollTop = 0; });
-    const setupShot = await saveShot(page, "iphone-setup-top.png");
-    await page.click("#clues-own");
-    await page.waitForFunction(() => document.querySelector("#clues-sources").hidden === false);
-    await page.locator("#ordered-sources").evaluate((node) => { node.open = true; });
-    await page.locator("#clues-sources").evaluate((node) => { node.open = true; });
-    await page.evaluate(() => {
+    await livePage.click("#open-setup");
+    await livePage.evaluate(() => { document.querySelector("#setup-panel").scrollTop = 0; });
+    const setupShot = await saveShot(livePage, "iphone-setup-top.png");
+    await livePage.click("#clues-own");
+    await livePage.waitForFunction(() => document.querySelector("#clues-sources").hidden === false);
+    await livePage.locator("#ordered-sources").evaluate((node) => { node.open = true; });
+    await livePage.locator("#clues-sources").evaluate((node) => { node.open = true; });
+    await livePage.evaluate(() => {
       const panel = document.querySelector("#setup-panel");
       panel.scrollTop = panel.scrollHeight;
     });
-    const setupBottom = await page.evaluate(() => {
+    const setupBottom = await livePage.evaluate(() => {
       const last = document.querySelector("#setup-export").getBoundingClientRect();
       return { top: Math.round(last.top), bottom: Math.round(last.bottom), viewport: window.innerHeight };
     });
     if (setupBottom.bottom > setupBottom.viewport + 1 || setupBottom.top < 0) {
       throw new Error(`Setup did not scroll to the last action: ${JSON.stringify(setupBottom)}`);
     }
-    const setupBottomShot = await saveShot(page, "iphone-setup-bottom.png");
-    await page.evaluate(() => { document.querySelector("#setup-panel").scrollTop = 0; });
-    await page.locator("#ordered-settings").scrollIntoViewIfNeeded();
-    const setupColorsShot = await saveShot(page, "iphone-setup-colors.png");
-    await page.locator("#ordered-sources").scrollIntoViewIfNeeded();
-    const orderedSetupShot = await saveShot(page, "iphone-setup-ordered.png");
-    await page.fill("#paste", "Opening\n\nState last July's peak.\n\nThen name the 80 percent limit.\n\nAsk for the outage window.");
-    await page.click('[data-paste-toggle="paste"]');
-    await page.waitForFunction(() => document.querySelector("#paste").classList.contains("is-expanded"));
-    const pasteHeight = await page.locator("#paste").evaluate((node) => node.getBoundingClientRect().height);
+    const setupBottomShot = await saveShot(livePage, "iphone-setup-bottom.png");
+    await livePage.evaluate(() => { document.querySelector("#setup-panel").scrollTop = 0; });
+    await livePage.locator("#ordered-settings").scrollIntoViewIfNeeded();
+    const setupColorsShot = await saveShot(livePage, "iphone-setup-colors.png");
+    await livePage.locator("#ordered-sources").scrollIntoViewIfNeeded();
+    const orderedSetupShot = await saveShot(livePage, "iphone-setup-ordered.png");
+    await livePage.fill("#paste", "Opening\n\nState last July's peak.\n\nThen name the 80 percent limit.\n\nAsk for the outage window.");
+    await livePage.click('[data-paste-toggle="paste"]');
+    await livePage.waitForFunction(() => document.querySelector("#paste").classList.contains("is-expanded"));
+    const pasteHeight = await livePage.locator("#paste").evaluate((node) => node.getBoundingClientRect().height);
     if (pasteHeight < 420) throw new Error(`Expanded paste box was still short: ${pasteHeight}`);
-    await page.locator("#add-paste").scrollIntoViewIfNeeded();
-    const pasteControls = await page.evaluate(() => {
+    await livePage.locator("#add-paste").scrollIntoViewIfNeeded();
+    const pasteControls = await livePage.evaluate(() => {
       const visible = (selector) => {
         const rect = document.querySelector(selector).getBoundingClientRect();
         return rect.top >= 0 && rect.bottom <= window.innerHeight && rect.height > 0;
@@ -224,27 +305,27 @@ async function main() {
     if (pasteControls.collapse !== "Collapse" || !pasteControls.collapseVisible || !pasteControls.addVisible) {
       throw new Error(`Expanded paste controls were hidden: ${JSON.stringify(pasteControls)}`);
     }
-    const pasteShot = await saveShot(page, "iphone-paste-expanded.png");
-    await page.click('[data-paste-toggle="paste"]');
-    await page.locator("#clues-sources").scrollIntoViewIfNeeded();
-    const cluesSetupShot = await saveShot(page, "iphone-setup-clues.png");
-    await page.fill("#paste", "");
-    await page.locator("#clues-documents").setInputFiles([path.join(root, "samples/clues-notes.txt")]);
-    await page.waitForFunction(() => window.__prompter.snapshot().cluesFiles.includes("clues-notes.txt"));
-    const orderedStill = await page.evaluate(() => window.__prompter.snapshot().files);
+    const pasteShot = await saveShot(livePage, "iphone-paste-expanded.png");
+    await livePage.click('[data-paste-toggle="paste"]');
+    await livePage.locator("#clues-sources").scrollIntoViewIfNeeded();
+    const cluesSetupShot = await saveShot(livePage, "iphone-setup-clues.png");
+    await livePage.fill("#paste", "");
+    await livePage.locator("#clues-documents").setInputFiles([path.join(root, "samples/clues-notes.txt")]);
+    await livePage.waitForFunction(() => window.__prompter.snapshot().cluesFiles.includes("clues-notes.txt"));
+    const orderedStill = await livePage.evaluate(() => window.__prompter.snapshot().files);
     if (!orderedStill.includes("talk-outline.md") || orderedStill.includes("clues-notes.txt")) {
       throw new Error(`Clues upload changed the Ordered set: ${orderedStill.join(", ")}`);
     }
-    await page.evaluate(() => {
+    await livePage.evaluate(() => {
       window.__prompter.setTranscript("The harbor crane inspection is due in March.");
       window.__prompter.refresh();
     });
-    await page.waitForFunction(() => /harbor crane/i.test(window.__prompter.snapshot().clues));
-    if (/16 months/.test(await page.locator("#pane-clues").innerText())) {
+    await livePage.waitForFunction(() => /harbor crane/i.test(window.__prompter.snapshot().clues));
+    if (/16 months/.test(await livePage.locator("#pane-clues").innerText())) {
       throw new Error("Clues search still used the Ordered material");
     }
-    await page.click("#close-setup");
-    await phone.close();
+    await livePage.click("#close-setup");
+    await phoneLive.close();
 
     const landscapePhone = await browser.newContext({
       ...devices["iPhone 14 landscape"],
@@ -305,6 +386,9 @@ async function main() {
     await ipad.close();
 
     console.log(JSON.stringify({
+      setupQuietShot,
+      quietPhoneShot,
+      quietPadShot,
       iphoneShot,
       setupShot,
       setupBottomShot,

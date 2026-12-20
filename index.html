@@ -203,10 +203,15 @@
         <p class="eyebrow">Hearing</p>
         <p id="transcript-final"></p>
         <p id="transcript-interim"></p>
+        <div id="listening-off" class="listening-off" hidden>
+          <p>Listening off</p>
+          <button type="button" id="hearing-listen">Start listening</button>
+        </div>
       </section>
 
       <div class="controls">
         <button type="button" id="listen" class="listen" aria-pressed="false">Start listening</button>
+        <button type="button" class="secondary" id="open-prompts">Open prompts without listening</button>
         <button type="button" class="secondary" id="export">Export notes</button>
       </div>
       <p id="status" class="status" role="status"></p>

@@ -708,6 +708,12 @@ textarea.is-expanded { resize: none; }
   font-size: 18px;
 }
 
+#open-prompts {
+  flex: 1 0 100%;
+  min-height: 48px;
+  font-weight: 700;
+}
+
 .transcript {
   margin: 8px 16px 0;
   padding: 8px 12px;
@@ -717,6 +723,41 @@ textarea.is-expanded { resize: none; }
   color: var(--hearing-text);
   max-height: 5.6em;
   overflow: hidden;
+}
+
+.listening-off {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.listening-off p {
+  margin: 0;
+  font-weight: 700;
+  color: var(--hearing-label);
+}
+
+#listening-off button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 12px;
+  background: var(--amber);
+  color: var(--amber-ink);
+  font-weight: 800;
+}
+
+.clue-search.is-primary input,
+.clue-search.is-primary button {
+  min-height: 48px;
+  border-color: var(--clues-line);
+  font-size: 18px;
+}
+
+.clue-search.is-primary input {
+  box-shadow: 0 0 0 2px rgba(14, 116, 144, 0.16);
 }
 
 .transcript .eyebrow { color: var(--hearing-label); }
@@ -826,6 +867,13 @@ textarea.is-expanded { resize: none; }
   width: 100%;
 }
 
+.app.is-live #open-prompts { display: none; }
+
+.app.is-live.prompts-quiet .transcript {
+  max-height: none;
+  overflow: visible;
+}
+
 .app.is-live #export {
   grid-area: export;
   width: auto;
@@ -875,6 +923,11 @@ textarea.is-expanded { resize: none; }
     padding: 2px 8px;
     font-size: 14px;
   }
+  .app.is-live.prompts-quiet .transcript {
+    max-height: none;
+    padding: 4px 8px;
+  }
+  #listening-off button { min-height: 32px; font-size: 14px; }
   .app.is-live .panes {
     padding: 0 12px;
     gap: 10px;
@@ -916,7 +969,8 @@ textarea.is-expanded { resize: none; }
   .step-card.upcoming .step-title { font-size: 22px; }
   .step-points li { font-size: 22px; }
   .listen { flex: 0 0 240px; }
-  .controls { flex-wrap: nowrap; }
+  #open-prompts { flex: 1 1 260px; }
+  .controls { flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {

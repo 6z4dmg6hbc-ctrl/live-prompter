@@ -138,8 +138,10 @@ function renderTranscript() {
 
 function renderChrome() {
   const app = document.querySelector(".app");
+  const listeningOff = Boolean(state.live && !state.listening);
   app.classList.toggle("is-live", Boolean(state.live));
   app.classList.toggle("setup-open", Boolean(state.live && state.setupOpen));
+  app.classList.toggle("prompts-quiet", listeningOff);
   const button = $("listen");
   const listening = state.listening;
   button.setAttribute("aria-pressed", String(listening));
@@ -150,7 +152,11 @@ function renderChrome() {
     recorder: "Cloud transcription",
     "needs-transcription": "Needs a transcription address",
   };
-  $("listen-mode").textContent = labels[state.mode] || "Not listening";
+  $("listen-mode").textContent = listeningOff ? "Listening off" : (labels[state.mode] || "Not listening");
+  $("listening-off").hidden = !listeningOff;
+  $("transcript").querySelector(".eyebrow").hidden = listeningOff;
+  $("transcript-final").hidden = listeningOff;
+  $("transcript-interim").hidden = listeningOff;
   const messages = [state.statusText].filter(Boolean);
   const alert = $("live-alert");
   alert.textContent = messages.join(" ");
@@ -218,6 +224,7 @@ function currentIndicator() {
     advance: settings.orderedAdvance,
     remainingMs: state.orderedRemainingMs ?? settings.orderedSeconds * 1000,
     listening: state.listening,
+    live: state.live,
     lastStep: state.steps.length > 0 && state.stepIndex >= state.steps.length - 1,
   });
 }
@@ -254,6 +261,8 @@ function applyClueResults() {
     orderedChunks: state.chunks,
     ownChunks: state.cluesChunks,
   });
+  const typed = state.clueQuery.trim();
+  if (state.live && !state.listening && !typed) return;
   const incoming = clueResults({
     index: buildIndex(chunks),
     transcript: transcriptNow(),
@@ -288,6 +297,7 @@ function clueSearchBar() {
   input.autocomplete = "off";
   input.enterKeyHint = "search";
   input.setAttribute("aria-label", "Search your notes");
+  bar.classList.toggle("is-primary", Boolean(state.live && !state.listening));
   input.value = state.clueQuery;
   const clear = document.createElement("button");
   clear.type = "button";
@@ -312,7 +322,10 @@ function clueSearchBar() {
 
 function renderClues(pane) {
   const bar = clueSearchBar();
+  const quiet = Boolean(state.live && !state.listening);
+  bar.classList.toggle("is-primary", quiet);
   const input = bar.querySelector("input");
+  input.placeholder = quiet ? "Type a topic" : "Search your notes";
   const focused = document.activeElement === input;
   const start = input.selectionStart;
   const end = input.selectionEnd;
@@ -321,7 +334,11 @@ function renderClues(pane) {
   heading.textContent = "Clues";
   const kicker = document.createElement("p");
   kicker.className = "pane-kicker";
-  kicker.textContent = state.clueQuery.trim() ? "Search results" : "Matched to what you just said";
+  kicker.textContent = state.clueQuery.trim()
+    ? "Search results"
+    : quiet
+      ? "Type a topic to search your notes"
+      : "Matched to what you just said";
   pane.append(heading, bar, kicker);
   if (!state.materialStack.length) {
     const note = document.createElement("p");
@@ -329,9 +346,11 @@ function renderClues(pane) {
     const settings = loadSettings(localStorage);
     note.textContent = state.clueQuery.trim()
       ? "No notes match that search."
-      : settings.cluesAutoSearch === false
-        ? "Auto-search is off. Type to search your notes."
-        : "Clues from your notes show up here as you talk, with the file name.";
+      : quiet
+        ? "Type a topic to search your notes."
+        : settings.cluesAutoSearch === false
+          ? "Auto-search is off. Type to search your notes."
+          : "Clues from your notes show up here as you talk, with the file name.";
     pane.append(note);
   } else {
     const stack = document.createElement("div");
@@ -349,7 +368,7 @@ function armOrderedClock() {
   clearInterval(state.orderedClock);
   state.orderedClock = 0;
   const settings = loadSettings(localStorage);
-  if (settings.orderedAdvance !== "timed" || !state.listening) return;
+  if (settings.orderedAdvance !== "timed" || !state.live) return;
   if (state.orderedRemainingMs == null) state.orderedRemainingMs = settings.orderedSeconds * 1000;
   state.orderedClock = setInterval(() => {
     const durationMs = loadSettings(localStorage).orderedSeconds * 1000;
@@ -386,7 +405,7 @@ function syncSteps() {
 }
 
 function followTalk() {
-  if (!state.steps.length) return false;
+  if (!state.listening || !state.steps.length) return false;
   if (loadSettings(localStorage).orderedAdvance === "timed") return false;
   const moved = advanceOrdered({
     steps: state.steps,
@@ -689,24 +708,17 @@ async function exportNotes() {
   setStatus("Notes downloaded.");
 }
 
-$("listen").addEventListener("click", () => {
-  if (state.listening) {
-    listener.stop();
-    state.listening = false;
-    state.mode = "idle";
-    armOrderedClock();
-    wakeLock?.release?.().catch(() => {});
-    wakeLock = null;
-    renderChrome();
-    refresh();
-    return;
-  }
+function enterLive() {
   ensureSession();
   state.live = true;
   state.setupOpen = false;
   $("ordered-sources").open = false;
   $("clues-sources").open = false;
   setStatus("");
+}
+
+function startListening() {
+  enterLive();
   const mode = listener.start();
   state.mode = mode;
   state.listening = listener.listening;
@@ -715,7 +727,45 @@ $("listen").addEventListener("click", () => {
     acquireWake();
     armOrderedClock();
     refresh();
+  } else {
+    armOrderedClock();
+    refresh();
   }
+}
+
+function stopListening() {
+  listener.stop();
+  state.listening = false;
+  state.mode = "idle";
+  armOrderedClock();
+  renderChrome();
+  refresh();
+}
+
+function openPrompts() {
+  enterLive();
+  state.listening = false;
+  state.mode = "idle";
+  acquireWake();
+  armOrderedClock();
+  renderChrome();
+  refresh();
+}
+
+$("listen").addEventListener("click", () => {
+  if (state.listening) {
+    stopListening();
+    return;
+  }
+  startListening();
+});
+
+$("hearing-listen").addEventListener("click", () => {
+  if (!state.listening) startListening();
+});
+
+$("open-prompts").addEventListener("click", () => {
+  openPrompts();
 });
 
 $("goal").addEventListener("input", persistPrep);

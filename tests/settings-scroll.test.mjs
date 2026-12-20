@@ -51,7 +51,8 @@ async function openLongSetup(page) {
 async function scrollState(page, live) {
   return page.evaluate((isLive) => {
     const scroller = isLive ? document.querySelector("#setup-panel") : document.querySelector("#stage");
-    const last = document.querySelector(isLive ? "#setup-export" : "#listen");
+    const last = document.querySelector(isLive ? "#setup-export" : "#export");
+    const quiet = document.querySelector("#open-prompts").getBoundingClientRect();
     const rect = last.getBoundingClientRect();
     const scrollerRect = scroller.getBoundingClientRect();
     return {
@@ -61,6 +62,8 @@ async function scrollState(page, live) {
       scrollTop: scroller.scrollTop,
       lastTop: Math.round(rect.top),
       lastBottom: Math.round(rect.bottom),
+      quietTop: Math.round(quiet.top),
+      quietBottom: Math.round(quiet.bottom),
       scrollerBottom: Math.round(scrollerRect.bottom),
       viewport: window.innerHeight,
       live: document.querySelector(".app").classList.contains("is-live"),
@@ -90,6 +93,9 @@ async function assertScrollsToBottom(page, live, label) {
   assert.ok(bottom.lastBottom <= bottom.viewport + 1, `${label}: last settings control stayed below the screen: ${JSON.stringify(bottom)}`);
   assert.ok(bottom.lastTop >= 0, `${label}: last settings control was above the screen: ${JSON.stringify(bottom)}`);
   assert.ok(bottom.lastBottom <= bottom.scrollerBottom + 1, `${label}: last settings control was outside the scroller: ${JSON.stringify(bottom)}`);
+  if (!live) {
+    assert.ok(bottom.quietBottom <= bottom.viewport + 1 && bottom.quietTop >= 0, `${label}: open-without-listening stayed off screen: ${JSON.stringify(bottom)}`);
+  }
 }
 
 test("settings scroll to the bottom on iPhone and iPad, before and during listening", async () => {

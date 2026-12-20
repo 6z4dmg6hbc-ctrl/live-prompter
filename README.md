@@ -36,7 +36,9 @@ Setup is grouped as Session, Ordered, Clues, Listening & speech, and Session act
 
 ## During the meeting
 
-Tap the big **Start listening** button. The setup screen steps aside. What you are saying, Ordered, and Clues fill the screen. **Setup** brings the goal, audience, and documents back. **Back to prompts** returns to the panes. **Stop** turns the microphone off and leaves the panes up.
+Tap the big **Start listening** button. The setup screen steps aside. What you are saying, Ordered, and Clues fill the screen. **Open prompts without listening** opens the same panes and does not turn the microphone on. **Setup** brings the goal, audience, and documents back. **Back to prompts** returns to the panes. **Stop** turns the microphone off and leaves the panes up. **Start listening** turns it back on without losing the Ordered step or the Clues on screen.
+
+With listening off, Ordered moves with Prev and Next. If Ordered is set to Timed, the timer still advances. Speak-through waits until listening is on, and the Ordered pane says to use Prev or Next. Clues uses the search box: type a topic and the matching notes appear. The Hearing strip says **Listening off** and has its own **Start listening** button.
 
 **Ordered** walks the notes from the first point to the last. Each step is a speaking beat: the heading stays with the lines under it, and the pane shows the step you are on, the point up next, and Prev / Next. In Setup, Ordered can wait until you have talked through the point, or move on a timer.
 
