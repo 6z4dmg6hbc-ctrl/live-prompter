@@ -41,11 +41,13 @@ test("manifest can be installed to a home screen", () => {
   }
 });
 
-test("page has the Apple web app tags, dark type, and safe-area layout", () => {
+test("page has the Apple web app tags, light type, and safe-area layout", () => {
   assert.match(html, /name="viewport"[^>]*viewport-fit=cover/);
   assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
   assert.match(html, /name="mobile-web-app-capable" content="yes"/);
-  assert.match(html, /name="apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+  assert.match(html, /name="apple-mobile-web-app-status-bar-style" content="default"/);
+  assert.match(html, /name="theme-color" content="#f6f7f4"/);
+  assert.match(html, /name="color-scheme" content="light"/);
   assert.match(html, /name="apple-mobile-web-app-title" content="Live Prompter"/);
   assert.match(html, /rel="manifest" href="\.\/manifest\.webmanifest"/);
   assert.match(html, /rel="apple-touch-icon"/);
@@ -54,8 +56,10 @@ test("page has the Apple web app tags, dark type, and safe-area layout", () => {
   assert.match(css, /env\(safe-area-inset-bottom\)/);
   assert.match(css, /env\(safe-area-inset-left\)/);
   assert.match(css, /env\(safe-area-inset-right\)/);
-  assert.match(css, /color-scheme:\s*dark/);
-  assert.match(css, /#101410/);
+  assert.match(css, /color-scheme:\s*light/);
+  assert.match(css, /#f6f7f4/);
+  assert.equal(manifest.theme_color, "#f6f7f4");
+  assert.equal(manifest.background_color, "#f6f7f4");
   assert.equal(existsSync(new URL("../.nojekyll", import.meta.url)), true);
 });
 
@@ -95,7 +99,17 @@ test("service worker precaches the shell and never caches API calls", () => {
   assert.match(app, /wakeLock/);
   assert.match(app, /navigator\.share/);
   assert.doesNotMatch(html, /(?:href|src)="\//);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v8"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v9"/);
+  assert.match(html, /id="session-heading"/);
+  assert.match(html, /id="ordered-heading"/);
+  assert.match(html, /id="clues-heading"/);
+  assert.match(html, /id="speech-heading"/);
+  assert.match(html, /id="actions-heading"/);
+  assert.match(html, /id="speech-settings"/);
+  assert.match(css, /\.stage \{[\s\S]*overflow-y:\s*auto/);
+  assert.match(css, /\.app\.is-live\.setup-open #setup-panel \{[\s\S]*overflow-y:\s*auto/);
+  assert.doesNotMatch(html, /Grok/);
+  assert.doesNotMatch(manifest.description, /Grok/);
   assert.match(html, /data-paste-toggle="paste"/);
   assert.match(html, /data-paste-toggle="clues-paste"/);
   assert.match(css, /resize:\s*vertical/);

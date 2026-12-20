@@ -2,12 +2,12 @@
   "id": "./",
   "name": "Live Prompter",
   "short_name": "Prompter",
-  "description": "Live notes from your files and short Grok suggestions while you talk.",
+  "description": "Live notes from your files while you talk.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#101410",
-  "theme_color": "#101410",
+  "background_color": "#f6f7f4",
+  "theme_color": "#f6f7f4",
   "lang": "en",
   "icons": [
     {

@@ -29,24 +29,32 @@ function contrast(foreground, background) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-test("section text stays at least 4.5:1 on the Hearing, Ordered, and Clues tints", () => {
+test("section text stays at least 4.5:1 on the light Hearing, Ordered, and Clues tints", () => {
   const pairs = [
-    ["#f4f1ea", token("--hearing-panel")],
+    [token("--text"), token("--bg")],
+    [token("--muted"), token("--bg")],
+    [token("--hearing-text"), token("--hearing-panel")],
     [token("--hearing-label"), token("--hearing-panel")],
+    [token("--hearing-muted"), token("--hearing-panel")],
     [token("--ordered-text"), token("--ordered-panel")],
     [token("--ordered-label"), token("--ordered-panel")],
     [token("--ordered-muted"), token("--ordered-panel")],
-    [token("--ordered-text"), token("--material")],
+    [token("--ordered-text"), token("--ordered-card")],
+    [token("--ordered-muted"), token("--ordered-upcoming")],
     [token("--clues-text"), token("--clues-panel")],
     [token("--clues-label"), token("--clues-panel")],
     [token("--clues-muted"), token("--clues-panel")],
     [token("--clues-text"), token("--clues-card")],
-    ["#062226", "#7ee0ea"],
-    ["#f0c56d", token("--clues-card")],
-    ["#d7c4ff", token("--clues-card")],
-    ["#7ee0ea", token("--clues-card")],
-    ["#ffb4a8", token("--clues-card")],
-    ["#b7dce0", token("--clues-card")],
+    [token("--highlight-ink"), token("--highlight")],
+    ["#7a4e00", token("--clues-card")],
+    ["#5b3d8a", token("--clues-card")],
+    ["#0b5563", token("--clues-card")],
+    ["#8d342c", token("--clues-card")],
+    ["#1f4f56", token("--clues-card")],
+    [token("--amber-ink"), token("--amber")],
+    ["#ffffff", token("--pause")],
+    [token("--text"), token("--card")],
+    [token("--text"), token("--button")],
   ];
   for (const [foreground, background] of pairs) {
     const ratio = contrast(foreground, background);
@@ -54,4 +62,5 @@ test("section text stays at least 4.5:1 on the Hearing, Ordered, and Clues tints
   }
   assert.notEqual(token("--ordered-panel"), token("--clues-panel"));
   assert.notEqual(token("--ordered-line"), token("--clues-line"));
+  assert.match(css, /color-scheme:\s*light/);
 });

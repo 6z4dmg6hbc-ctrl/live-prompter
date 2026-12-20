@@ -24,6 +24,8 @@ If the icon opens Safari instead of its own window, remove the icon and add it a
 
 ## Before the meeting
 
+Setup is grouped as Session, Ordered, Clues, Listening & speech, and Session actions. Scroll that screen to reach every group.
+
 1. Type the **goal** and the **audience**. Example: goal "Decide the Riverside outage window", audience "Ops managers".
 2. Under **Ordered material**, tap **Add documents**. Pick the notes from the Files app. iCloud Drive, OneDrive, and Google Drive show up there when those apps are installed.
 3. Safari cannot take a whole folder. Select the files you want. You can select more than one.

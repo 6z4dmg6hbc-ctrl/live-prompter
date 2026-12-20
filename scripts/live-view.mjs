@@ -181,12 +181,27 @@ async function main() {
     const iphoneShot = await saveShot(page, "iphone-live-portrait.png");
 
     await page.click("#open-setup");
+    await page.evaluate(() => { document.querySelector("#setup-panel").scrollTop = 0; });
+    const setupShot = await saveShot(page, "iphone-setup-top.png");
     await page.click("#clues-own");
     await page.waitForFunction(() => document.querySelector("#clues-sources").hidden === false);
     await page.locator("#ordered-sources").evaluate((node) => { node.open = true; });
     await page.locator("#clues-sources").evaluate((node) => { node.open = true; });
+    await page.evaluate(() => {
+      const panel = document.querySelector("#setup-panel");
+      panel.scrollTop = panel.scrollHeight;
+    });
+    const setupBottom = await page.evaluate(() => {
+      const last = document.querySelector("#setup-export").getBoundingClientRect();
+      return { top: Math.round(last.top), bottom: Math.round(last.bottom), viewport: window.innerHeight };
+    });
+    if (setupBottom.bottom > setupBottom.viewport + 1 || setupBottom.top < 0) {
+      throw new Error(`Setup did not scroll to the last action: ${JSON.stringify(setupBottom)}`);
+    }
+    const setupBottomShot = await saveShot(page, "iphone-setup-bottom.png");
+    await page.evaluate(() => { document.querySelector("#setup-panel").scrollTop = 0; });
     await page.locator("#ordered-settings").scrollIntoViewIfNeeded();
-    const setupShot = await saveShot(page, "iphone-setup-colors.png");
+    const setupColorsShot = await saveShot(page, "iphone-setup-colors.png");
     await page.locator("#ordered-sources").scrollIntoViewIfNeeded();
     const orderedSetupShot = await saveShot(page, "iphone-setup-ordered.png");
     await page.fill("#paste", "Opening\n\nState last July's peak.\n\nThen name the 80 percent limit.\n\nAsk for the outage window.");
@@ -292,6 +307,8 @@ async function main() {
     console.log(JSON.stringify({
       iphoneShot,
       setupShot,
+      setupBottomShot,
+      setupColorsShot,
       orderedSetupShot,
       pasteShot,
       cluesSetupShot,

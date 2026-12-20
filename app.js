@@ -721,6 +721,7 @@ $("listen").addEventListener("click", () => {
 $("goal").addEventListener("input", persistPrep);
 $("audience").addEventListener("input", persistPrep);
 $("export").addEventListener("click", () => exportNotes());
+$("setup-export").addEventListener("click", () => exportNotes());
 
 let fileQueue = Promise.resolve();
 
@@ -964,16 +965,25 @@ $("new-session").addEventListener("click", async () => {
   await reload();
 });
 
-$("open-settings").addEventListener("click", () => {
-  applySettingsToForm();
-  $("settings").hidden = false;
-  $("stage").hidden = true;
-});
+function settingsScroller() {
+  if (state.live && state.setupOpen) return $("setup-panel");
+  return $("stage");
+}
 
-$("close-settings").addEventListener("click", () => {
-  collectSettings();
-  $("settings").hidden = true;
-  $("stage").hidden = false;
+function openSpeechSettings() {
+  applySettingsToForm();
+  if (state.live) {
+    state.setupOpen = true;
+    renderChrome();
+  }
+  const scroller = settingsScroller();
+  const target = $("speech-settings");
+  const top = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+  scroller.scrollTop = Math.max(0, top - 8);
+}
+
+$("open-settings").addEventListener("click", () => {
+  openSpeechSettings();
 });
 
 for (const id of ["stt-base-url", "stt-key", "stt-model"]) {
