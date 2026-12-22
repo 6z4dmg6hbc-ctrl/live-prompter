@@ -2,7 +2,7 @@
  * Precache the app shell. Bump CACHE_VERSION when any cached file changes
  * so installed copies drop the old cache and pick up the new files.
  */
-const CACHE_VERSION = "live-prompter-v12";
+const CACHE_VERSION = "live-prompter-v13";
 
 const ASSETS = [
   "./",
@@ -24,6 +24,10 @@ const ASSETS = [
   "./lib/speech.js",
   "./lib/db.js",
   "./lib/library.js",
+  "./lib/backup.js",
+  "./lib/slides.js",
+  "./lib/webpage.js",
+  "./lib/offline.js",
   "./vendor/pdfjs/pdf.min.js",
   "./vendor/pdfjs/pdf.worker.min.js",
   "./vendor/pdfjs/standard_fonts/FoxitDingbats.pfb",

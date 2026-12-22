@@ -103,6 +103,14 @@
             <div class="source-row paste-actions">
               <button type="button" class="secondary" id="add-paste">Add pasted notes</button>
             </div>
+            <div class="webpage-box">
+              <label class="field grow">
+                <span>Webpage link</span>
+                <input id="webpage-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="example.com/article">
+              </label>
+              <button type="button" class="secondary" id="add-webpage">Add webpage</button>
+              <p id="webpage-status" class="status webpage-status" role="status"></p>
+            </div>
           </details>
           <div id="ordered-settings" class="ordered-settings">
             <p class="eyebrow">Ordered advancing</p>
@@ -163,6 +171,14 @@
             </div>
             <div class="source-row paste-actions">
               <button type="button" class="secondary" id="clues-add-paste">Add pasted notes</button>
+            </div>
+            <div class="webpage-box">
+              <label class="field grow">
+                <span>Webpage link</span>
+                <input id="clues-webpage-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="example.com/article">
+              </label>
+              <button type="button" class="secondary" id="clues-add-webpage">Add webpage</button>
+              <p id="clues-webpage-status" class="status webpage-status" role="status"></p>
             </div>
           </details>
           <div id="clues-settings" class="clues-settings">
@@ -265,10 +281,16 @@
             <span class="chevron" aria-hidden="true"></span>
           </button>
           <div id="actions-body" class="setup-body">
-          <p class="hint">Start over, or save the notes from this talk.</p>
+          <p class="hint">Start over, save the notes from this talk, or back up the saved material sets.</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="new-session">Start a fresh session</button>
             <button type="button" class="secondary" id="setup-export">Export notes</button>
+            <button type="button" class="secondary" id="setup-export-slides">Export complete slides</button>
+          </div>
+          <div class="source-row settings-actions">
+            <button type="button" class="secondary" id="export-library">Export library backup</button>
+            <button type="button" class="secondary" id="import-library">Import backup</button>
+            <input id="import-library-file" type="file" accept="application/json,.json" hidden>
           </div>
           </div>
         </section>
@@ -287,12 +309,14 @@
           <p>Listening off</p>
           <button type="button" id="hearing-listen">Start listening</button>
         </div>
+        <p id="offline-listen-notice" class="offline-listen-notice" hidden></p>
       </section>
 
       <div class="controls">
         <button type="button" id="listen" class="listen" aria-pressed="false">Start listening</button>
         <button type="button" class="secondary" id="open-prompts">Open prompts without listening</button>
         <button type="button" class="secondary" id="export">Export notes</button>
+        <button type="button" class="secondary" id="export-slides">Export complete slides</button>
       </div>
       <p id="status" class="status" role="status"></p>
     </div>

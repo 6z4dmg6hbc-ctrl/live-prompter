@@ -51,7 +51,7 @@ async function openLongSetup(page) {
 async function scrollState(page, live) {
   return page.evaluate((isLive) => {
     const scroller = isLive ? document.querySelector("#setup-panel") : document.querySelector("#stage");
-    const last = document.querySelector(isLive ? "#setup-export" : "#export");
+    const last = document.querySelector(isLive ? "#import-library" : "#export-slides");
     const quiet = document.querySelector("#open-prompts").getBoundingClientRect();
     const rect = last.getBoundingClientRect();
     const scrollerRect = scroller.getBoundingClientRect();

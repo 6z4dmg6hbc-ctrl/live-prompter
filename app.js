@@ -1,6 +1,8 @@
+import { backupFilename, buildLibraryBackup, parseLibraryBackup, restoreLibraryBackup } from "./lib/backup.js";
 import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
 import { createSet, deleteSet, listFiles, listSets, openDb, saveSession, setLane } from "./lib/db.js";
 import { chunksForSet, clueSourceChunks, ingestBytes, removeStoredFile } from "./lib/library.js";
+import { isOffline, offlineListenNotice } from "./lib/offline.js";
 import { buildIndex, clueResults } from "./lib/retrieve.js";
 import {
   advanceOrdered,
@@ -13,7 +15,9 @@ import {
 } from "./lib/sequence.js";
 import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.js";
 import { CLUE_TUNING_DEFAULTS, clueRefreshDelay, clueTuning, loadSettings, saveSettings } from "./lib/settings.js";
+import { slidesFilename, slidesToHtml } from "./lib/slides.js";
 import { createListener } from "./lib/speech.js";
+import { fetchWebpage } from "./lib/webpage.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -46,6 +50,7 @@ const state = {
   clueQuery: "",
   clueTimer: 0,
   saveTimer: 0,
+  offlineNotice: false,
 };
 
 function readPins() {
@@ -157,7 +162,10 @@ function renderChrome() {
   $("transcript").querySelector(".eyebrow").hidden = listeningOff;
   $("transcript-final").hidden = listeningOff;
   $("transcript-interim").hidden = listeningOff;
-  const messages = [state.statusText].filter(Boolean);
+  const notice = $("offline-listen-notice");
+  notice.textContent = state.offlineNotice ? offlineListenNotice() : "";
+  notice.hidden = !state.offlineNotice;
+  const messages = [state.statusText].filter((text) => text && text !== offlineListenNotice());
   const alert = $("live-alert");
   alert.textContent = messages.join(" ");
   alert.hidden = messages.length === 0;
@@ -592,6 +600,12 @@ function fillFileList(list, files, chunks) {
     const name = document.createElement("span");
     name.textContent = file.name;
     info.append(name);
+    if (file.sourceUrl) {
+      const link = document.createElement("p");
+      link.className = "file-note";
+      link.textContent = file.sourceUrl;
+      info.append(link);
+    }
     const note = chunks.find((chunk) => chunk.fileId === file.id && chunk.locator === "unreadable");
     if (note) {
       const warning = document.createElement("p");
@@ -702,13 +716,27 @@ const listener = createListener({
   },
   onStatus(code) {
     if (code === "no-transcription-address") {
-      setStatus("Live captions aren't available in this window. Add a transcription address in Settings, then tap Start again. Or open Live Prompter in the Safari tab.");
+      if (isOffline() || state.offlineNotice) {
+        state.offlineNotice = true;
+        setStatus("");
+      } else {
+        setStatus("Live captions aren't available in this window. Add a transcription address in Settings, then tap Start again. Or open Live Prompter in the Safari tab.");
+      }
     } else if (code === "tap-to-record") {
-      setStatus("Live captions aren't available in this window. Tap Start listening again to record short clips.");
+      if (isOffline() || state.offlineNotice) {
+        state.offlineNotice = true;
+        setStatus("");
+      } else {
+        setStatus("Live captions aren't available in this window. Tap Start listening again to record short clips.");
+      }
     } else if (code === "not-allowed" || code === "service-not-allowed") {
       setStatus("Speech recognition was blocked. Check that Dictation or Siri is on, or add a transcription address.");
     } else if (code === "russian-unavailable") {
       setStatus("This phone could not start Russian listening, so English + Russian is listening in English.");
+    } else if (code === "offline-listening") {
+      state.listening = false;
+      state.offlineNotice = true;
+      setStatus("");
     }
   },
 });
@@ -740,6 +768,33 @@ function isStandalone() {
   return window.matchMedia("(display-mode: standalone)").matches;
 }
 
+async function shareOrDownload({ text, filename, type, title, downloaded }) {
+  const file = new File([text], filename, { type });
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title });
+      return;
+    }
+  } catch (error) {
+    if (error?.name === "AbortError") return;
+  }
+  try {
+    if (navigator.share) {
+      await navigator.share({ text, title });
+      return;
+    }
+  } catch (error) {
+    if (error?.name === "AbortError") return;
+  }
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+  setStatus(downloaded);
+}
+
 async function exportNotes() {
   ensureSession();
   state.session.prep = readPrep();
@@ -748,31 +803,98 @@ async function exportNotes() {
     state.session.segments.push({ text: state.finalText, at: Date.now() });
   }
   const markdown = sessionToMarkdown(state.session);
-  const filename = sessionFilename(new Date());
-  const file = new File([markdown], filename, { type: "text/markdown" });
+  await shareOrDownload({
+    text: markdown,
+    filename: sessionFilename(new Date()),
+    type: "text/markdown",
+    title: "Live Prompter notes",
+    downloaded: "Notes downloaded.",
+  });
+}
+
+function libraryMetadata() {
+  return {
+    activeSetId: state.setId,
+    activeCluesSetId: state.cluesSetId,
+    cluesMaterial: loadSettings(localStorage).cluesMaterial,
+    prep: readPrep(),
+  };
+}
+
+async function exportLibraryBackup() {
+  const backup = await buildLibraryBackup(state.db, libraryMetadata());
+  await shareOrDownload({
+    text: JSON.stringify(backup, null, 2),
+    filename: backupFilename(new Date()),
+    type: "application/json",
+    title: "Live Prompter library backup",
+    downloaded: "Library backup downloaded.",
+  });
+  return backup;
+}
+
+async function importLibraryBackup(file) {
+  if (!file) return;
+  let text = "";
   try {
-    if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: "Live Prompter notes" });
-      return;
-    }
-  } catch (error) {
-    if (error?.name === "AbortError") return;
+    text = await file.text();
+  } catch {
+    setStatus("Couldn't read that backup file.");
+    return;
   }
-  try {
-    if (navigator.share) {
-      await navigator.share({ text: markdown, title: "Live Prompter notes" });
-      return;
-    }
-  } catch (error) {
-    if (error?.name === "AbortError") return;
+  const parsed = parseLibraryBackup(text);
+  if (!parsed.ok) {
+    setStatus(parsed.message);
+    return;
   }
-  const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-  setStatus("Notes downloaded.");
+  const result = await restoreLibraryBackup(state.db, parsed.backup);
+  if (!result.ok) {
+    setStatus(result.message);
+    return;
+  }
+  const metadata = result.metadata || {};
+  if (metadata.prep?.goal) $("goal").value = metadata.prep.goal;
+  if (metadata.prep?.audience) $("audience").value = metadata.prep.audience;
+  persistPrep();
+  if (metadata.cluesMaterial === "own" || metadata.cluesMaterial === "same") {
+    saveSettings(localStorage, { cluesMaterial: metadata.cluesMaterial });
+  }
+  await refreshSetLists();
+  if (metadata.activeSetId && state.sets.some((set) => set.id === metadata.activeSetId)) {
+    state.setId = metadata.activeSetId;
+    localStorage.setItem("lp.activeSet", state.setId);
+  } else {
+    await ensureOrderedSet();
+  }
+  if (loadSettings(localStorage).cluesMaterial === "own") {
+    await ensureCluesSet();
+    if (metadata.activeCluesSetId && state.cluesSets.some((set) => set.id === metadata.activeCluesSetId)) {
+      state.cluesSetId = metadata.activeCluesSetId;
+      localStorage.setItem("lp.activeCluesSet", state.cluesSetId);
+    }
+  }
+  await reload();
+  setStatus(result.message);
+}
+
+function completeSlidesHtml() {
+  const set = state.sets.find((item) => item.id === state.setId);
+  return slidesToHtml({
+    title: set?.name || "Live Prompter",
+    goal: readPrep().goal,
+    audience: readPrep().audience,
+    steps: state.steps,
+  });
+}
+
+async function exportCompleteSlides() {
+  await shareOrDownload({
+    text: completeSlidesHtml(),
+    filename: slidesFilename(new Date()),
+    type: "text/html",
+    title: "Live Prompter slides",
+    downloaded: "Complete slides downloaded.",
+  });
 }
 
 function enterLive() {
@@ -786,9 +908,14 @@ function enterLive() {
 
 function startListening() {
   enterLive();
+  state.offlineNotice = isOffline();
   const mode = listener.start();
   state.mode = mode;
   state.listening = listener.listening;
+  if (!state.listening && (isOffline() || state.offlineNotice)) {
+    state.offlineNotice = true;
+    setStatus(offlineListenNotice());
+  }
   renderChrome();
   if (state.listening) {
     acquireWake();
@@ -804,6 +931,7 @@ function stopListening() {
   listener.stop();
   state.listening = false;
   state.mode = "idle";
+  if (!isOffline()) state.offlineNotice = false;
   armOrderedClock();
   renderChrome();
   refresh();
@@ -839,6 +967,15 @@ $("goal").addEventListener("input", persistPrep);
 $("audience").addEventListener("input", persistPrep);
 $("export").addEventListener("click", () => exportNotes());
 $("setup-export").addEventListener("click", () => exportNotes());
+$("export-slides").addEventListener("click", () => exportCompleteSlides());
+$("setup-export-slides").addEventListener("click", () => exportCompleteSlides());
+$("export-library").addEventListener("click", () => exportLibraryBackup());
+$("import-library").addEventListener("click", () => $("import-library-file").click());
+$("import-library-file").addEventListener("change", () => {
+  const file = $("import-library-file").files?.[0];
+  $("import-library-file").value = "";
+  if (file) importLibraryBackup(file);
+});
 
 let fileQueue = Promise.resolve();
 
@@ -854,6 +991,31 @@ async function addFiles(setId, files) {
       setStatus(`Couldn't read ${file.name}. ${error.message}`);
     }
   }
+  await reload();
+}
+
+function webpageStatusId(field) {
+  return field === "clues-webpage-url" ? "clues-webpage-status" : "webpage-status";
+}
+
+function setWebpageStatus(field, text) {
+  const node = $(webpageStatusId(field));
+  if (node) node.textContent = text || "";
+  setStatus(text);
+  node?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+async function addWebpage(setId, field) {
+  if (!setId) return;
+  setWebpageStatus(field, "Loading webpage…");
+  const page = await fetchWebpage($(field).value, { online: navigator.onLine });
+  if (!page.ok) {
+    setWebpageStatus(field, page.message);
+    return;
+  }
+  await ingestBytes(state.db, setId, page.fileName, new TextEncoder().encode(page.text), { sourceUrl: page.sourceUrl });
+  $(field).value = "";
+  setWebpageStatus(field, `Added ${page.fileName}.`);
   await reload();
 }
 
@@ -986,10 +1148,16 @@ window.visualViewport?.addEventListener("resize", syncPasteBoxes);
 window.addEventListener("resize", syncPasteBoxes);
 
 $("add-paste").addEventListener("click", () => addPaste(state.setId, state.files, "paste"));
+$("add-webpage").addEventListener("click", () => addWebpage(state.setId, "webpage-url"));
 
 $("clues-add-paste").addEventListener("click", async () => {
   await ensureCluesSet();
   await addPaste(state.cluesSetId, state.cluesFiles, "clues-paste");
+});
+
+$("clues-add-webpage").addEventListener("click", async () => {
+  await ensureCluesSet();
+  await addWebpage(state.cluesSetId, "clues-webpage-url");
 });
 
 $("add-set").addEventListener("click", async () => {
@@ -1150,6 +1318,9 @@ window.__prompter = {
     persistPrep();
   },
   refresh: () => refresh(),
+  exportLibraryBackup: () => buildLibraryBackup(state.db, libraryMetadata()),
+  completeSlidesHtml: () => completeSlidesHtml(),
+  orderedStepTitles: () => state.steps.map((step) => step.title),
   collapseSources() {
     $("ordered-sources").open = false;
     $("clues-sources").open = false;

@@ -273,7 +273,7 @@ async function main() {
       panel.scrollTop = panel.scrollHeight;
     });
     const setupBottom = await livePage.evaluate(() => {
-      const last = document.querySelector("#setup-export").getBoundingClientRect();
+      const last = document.querySelector("#import-library").getBoundingClientRect();
       return { top: Math.round(last.top), bottom: Math.round(last.bottom), viewport: window.innerHeight };
     });
     if (setupBottom.bottom > setupBottom.viewport + 1 || setupBottom.top < 0) {
