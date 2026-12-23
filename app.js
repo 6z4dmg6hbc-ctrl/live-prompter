@@ -18,7 +18,15 @@ import {
 } from "./lib/ai.js";
 import { backupFilename, buildLibraryBackup, parseLibraryBackup, restoreLibraryBackup } from "./lib/backup.js";
 import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
-import { createSet, deleteSet, listFiles, listSets, openDb, saveSession, setLane } from "./lib/db.js";
+import { createSet, deleteSet, listFiles, listSets, openDb, putSet, saveSession, setLane } from "./lib/db.js";
+import {
+  hasGuidingQuestions,
+  mergeGuidingQuestions,
+  normalizeGuidingQuestions,
+  questionsForBeat,
+  readGuidingPanelOpen,
+  writeGuidingPanelOpen,
+} from "./lib/guiding.js";
 import { clueSourceChunks, includedSetIds, includeSelectionLabel, ingestBytes, loadSetsMaterial, removeStoredFile } from "./lib/library.js";
 import { isOffline, offlineListenNotice } from "./lib/offline.js";
 import { buildIndex, clueResults, search } from "./lib/retrieve.js";
@@ -79,6 +87,7 @@ const state = {
   aiNudge: "",
   aiNudgeHidden: false,
   aiClues: [],
+  askedQuestions: new Set(),
 };
 
 function readPins() {
@@ -493,18 +502,22 @@ async function organizeOrderedWithAi() {
     return;
   }
   const mode = currentPrepAiMode();
+  const includeGuidingQuestions = loadSettings(localStorage).includeGuidingQuestions === true;
   const body = {
     goal: readPrep().goal,
     audience: readPrep().audience,
     language: loadSettings(localStorage).speechLanguage,
+    includeGuidingQuestions,
     documents,
   };
   try {
     let markdown = "";
+    let guidingQuestions = [];
     if (mode === "xai") {
       if (status) status.textContent = "Organizing notes into speaking beats…";
       const result = await postApi("./api/ai/prep", body, { passcode: readPasscode() });
       markdown = result.markdown;
+      guidingQuestions = result.guidingQuestions;
     } else {
       if (!botPrepReady({ health: state.aiHealth, webhookUrl: readWebhookUrl(), webhookKey: readWebhookKey() })) {
         if (status) status.textContent = "Add a Grok Bot webhook URL and key, or set them on Vercel.";
@@ -518,8 +531,10 @@ async function organizeOrderedWithAi() {
       const started = await startPrepJob(body, { passcode: readPasscode() });
       const done = await pollPrepJob(started.jobId, started.readToken, { passcode: readPasscode() });
       markdown = done.markdown;
+      guidingQuestions = done.guidingQuestions;
     }
     await ingestBytes(state.db, state.setId, "AI organized beats.md", new TextEncoder().encode(markdown));
+    if (includeGuidingQuestions) await saveGuidingQuestions(guidingQuestions);
     await reload();
     if (status) status.textContent = "Added AI organized beats. Original documents are still in this set.";
   } catch (error) {
@@ -704,11 +719,116 @@ function moveStep(delta) {
   if (state.live) refresh();
 }
 
+function currentSetGuidingQuestions() {
+  const ids = includedSetIds(state.setId, state.includedSetIds, state.sets.map((set) => set.id));
+  return mergeGuidingQuestions(ids.map((id) => state.sets.find((set) => set.id === id)?.guidingQuestions));
+}
+
+async function saveGuidingQuestions(questions) {
+  const set = state.sets.find((item) => item.id === state.setId);
+  if (!set || !state.db) return;
+  const record = { ...set, guidingQuestions: normalizeGuidingQuestions(questions) };
+  await putSet(state.db, record);
+  await refreshSetLists();
+}
+
+function askedKey(index, question) {
+  return `${index}::${question}`;
+}
+
+function guidingPanelOpen() {
+  return readGuidingPanelOpen(localStorage, { hasQuestions: hasGuidingQuestions(currentSetGuidingQuestions()) });
+}
+
+function renderGuidingPanel(current, index) {
+  const panel = document.createElement("aside");
+  panel.id = "guiding-qs-panel";
+  panel.className = "guiding-qs-panel";
+  panel.hidden = !guidingPanelOpen();
+  const title = document.createElement("h3");
+  title.textContent = "Guiding questions";
+  panel.append(title);
+  const questions = questionsForBeat(currentSetGuidingQuestions(), { index, heading: current?.title || "" });
+  if (!questions.length) {
+    const empty = document.createElement("p");
+    empty.className = "guiding-qs-empty pane-note";
+    empty.textContent = "No guiding questions for this beat yet. Turn on Include AI guiding questions in Setup, then tap AI organize into beats.";
+    panel.append(empty);
+    const setup = document.createElement("button");
+    setup.type = "button";
+    setup.className = "secondary";
+    setup.id = "guiding-qs-setup";
+    setup.textContent = "Open Setup";
+    setup.addEventListener("click", () => {
+      state.settingsOpen = false;
+      state.setupOpen = true;
+      renderChrome();
+    });
+    panel.append(setup);
+    if (botPrepReady({ health: state.aiHealth, webhookUrl: readWebhookUrl(), webhookKey: readWebhookKey() }) || currentPrepAiMode() === "xai") {
+      const generate = document.createElement("button");
+      generate.type = "button";
+      generate.className = "secondary";
+      generate.id = "guiding-qs-generate";
+      generate.textContent = "AI organize into beats";
+      generate.addEventListener("click", () => organizeOrderedWithAi());
+      panel.append(generate);
+    }
+    return panel;
+  }
+  const list = document.createElement("ol");
+  for (const question of questions) {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "guiding-q";
+    const asked = state.askedQuestions.has(askedKey(index, question));
+    button.classList.toggle("is-asked", asked);
+    button.setAttribute("aria-pressed", String(asked));
+    button.textContent = question;
+    button.addEventListener("click", () => {
+      const key = askedKey(index, question);
+      if (state.askedQuestions.has(key)) state.askedQuestions.delete(key);
+      else state.askedQuestions.add(key);
+      renderPanes();
+    });
+    item.append(button);
+    list.append(item);
+  }
+  panel.append(list);
+  return panel;
+}
+
 function renderOrdered(pane) {
   pane.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "ordered-head";
   const heading = document.createElement("h2");
   heading.textContent = "Ordered";
-  pane.append(heading);
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.id = "guiding-qs-toggle";
+  toggle.className = "secondary guiding-qs-toggle";
+  const open = guidingPanelOpen();
+  toggle.textContent = open ? "Hide Qs" : "Guiding Qs";
+  const indexForBadge = state.steps.length ? clampIndex(state.stepIndex, state.steps.length) : 0;
+  const currentForBadge = state.steps[indexForBadge];
+  const badgeCount = questionsForBeat(currentSetGuidingQuestions(), {
+    index: indexForBadge,
+    heading: currentForBadge?.title || "",
+  }).length;
+  if (badgeCount) {
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = String(badgeCount);
+    toggle.append(badge);
+  }
+  toggle.addEventListener("click", () => {
+    writeGuidingPanelOpen(localStorage, !guidingPanelOpen());
+    renderPanes();
+  });
+  head.append(heading, toggle);
+  pane.append(head);
   if (!state.steps.length) {
     const note = document.createElement("p");
     note.className = "pane-note";
@@ -719,6 +839,10 @@ function renderOrdered(pane) {
   const index = clampIndex(state.stepIndex, state.steps.length);
   const current = state.steps[index];
   const next = state.steps[index + 1] || null;
+  const layout = document.createElement("div");
+  layout.className = "ordered-layout";
+  const main = document.createElement("div");
+  main.className = "ordered-main";
   const progress = document.createElement("p");
   progress.className = "step-progress";
   progress.textContent = `Step ${index + 1} of ${state.steps.length} · ${current.fileName}`;
@@ -728,7 +852,7 @@ function renderOrdered(pane) {
   indicator.textContent = currentIndicator();
   const scroller = document.createElement("div");
   scroller.className = "step-scroll";
-  pane.append(progress, indicator, scroller);
+  main.append(progress, indicator, scroller);
 
   const currentCard = document.createElement("article");
   currentCard.className = "step-card current";
@@ -785,7 +909,9 @@ function renderOrdered(pane) {
   nextButton.disabled = !next;
   nextButton.addEventListener("click", () => moveStep(1));
   nav.append(prev, nextButton);
-  pane.append(nav);
+  main.append(nav);
+  layout.append(main, renderGuidingPanel(current, index));
+  pane.append(layout);
 }
 
 function renderPanes() {
@@ -1071,12 +1197,21 @@ function applySettingsToForm() {
   $("stt-key").value = settings.sttApiKey;
   $("stt-model").value = settings.sttModel;
   renderSpeechLanguage(settings);
+  const guiding = $("include-guiding-questions");
+  if (guiding) guiding.checked = settings.includeGuidingQuestions === true;
+}
+
+function syncListeningState() {
+  state.listening = Boolean(listener.listening);
+  if (!state.listening && state.mode !== "needs-transcription") state.mode = listener.mode || "idle";
 }
 
 function chooseSpeechLanguage(language) {
   saveSettings(localStorage, { speechLanguage: language });
   renderSpeechLanguage();
   listener.syncLanguage();
+  syncListeningState();
+  renderChrome();
 }
 
 function collectSettings() {
@@ -1246,7 +1381,7 @@ function enterLive() {
 function startListening() {
   enterLive();
   state.offlineNotice = isOffline();
-  const mode = listener.start();
+  const mode = listener.start({ force: true });
   state.mode = mode;
   state.listening = listener.listening;
   if (!state.listening && (isOffline() || state.offlineNotice)) {
@@ -1275,6 +1410,7 @@ function stopListening() {
 }
 
 function openPrompts() {
+  if (listener.listening || state.listening) listener.stop();
   enterLive();
   state.listening = false;
   state.mode = "idle";
@@ -1285,7 +1421,7 @@ function openPrompts() {
 }
 
 $("listen").addEventListener("click", () => {
-  if (state.listening) {
+  if (state.listening || listener.listening) {
     stopListening();
     return;
   }
@@ -1593,11 +1729,10 @@ function clearPasteBox(id) {
 }
 
 $("new-session").addEventListener("click", async () => {
-  if (state.listening) {
-    listener.stop();
-    state.listening = false;
-    state.mode = "idle";
-  }
+  listener.stop();
+  state.listening = false;
+  state.mode = "idle";
+  state.askedQuestions = new Set();
   state.finalText = "";
   state.interim = "";
   state.session = null;
@@ -1659,11 +1794,13 @@ function openSettingsPanel() {
   state.settingsOpen = true;
   $("app-version").textContent = APP_VERSION;
   $("update-status").textContent = "";
+  syncListeningState();
   renderChrome();
 }
 
 function closeSettingsPanel() {
   state.settingsOpen = false;
+  syncListeningState();
   renderChrome();
 }
 
@@ -1705,8 +1842,15 @@ $("update-app").addEventListener("click", () => {
 });
 
 for (const id of ["stt-base-url", "stt-key", "stt-model"]) {
-  $(id).addEventListener("change", collectSettings);
+  $(id).addEventListener("change", () => {
+    collectSettings();
+    syncListeningState();
+  });
 }
+
+$("include-guiding-questions")?.addEventListener("change", () => {
+  saveSettings(localStorage, { includeGuidingQuestions: $("include-guiding-questions").checked });
+});
 
 $("speech-lang-en").addEventListener("click", () => chooseSpeechLanguage("en"));
 $("speech-lang-ru").addEventListener("click", () => chooseSpeechLanguage("ru"));
@@ -1715,6 +1859,7 @@ $("speech-lang-both").addEventListener("click", () => chooseSpeechLanguage("both
 $("open-setup").addEventListener("click", () => {
   state.settingsOpen = false;
   state.setupOpen = true;
+  syncListeningState();
   renderChrome();
 });
 
@@ -1722,6 +1867,7 @@ $("close-setup").addEventListener("click", () => {
   state.setupOpen = false;
   $("ordered-sources").open = false;
   $("clues-sources").open = false;
+  syncListeningState();
   renderChrome();
 });
 
@@ -1731,7 +1877,9 @@ $("dismiss-hint").addEventListener("click", () => {
 });
 
 document.addEventListener("visibilitychange", () => {
+  syncListeningState();
   if (document.visibilityState === "visible" && state.listening) acquireWake();
+  renderChrome();
 });
 
 window.__prompter = {
@@ -1754,6 +1902,12 @@ window.__prompter = {
   exportLibraryBackup: () => buildLibraryBackup(state.db, libraryMetadata()),
   completeSlidesHtml: () => completeSlidesHtml(),
   orderedStepTitles: () => state.steps.map((step) => step.title),
+  listeningState: () => ({ app: state.listening, listener: listener.listening, mode: listener.mode }),
+  openPrompts: () => openPrompts(),
+  async setGuidingQuestions(questions) {
+    await saveGuidingQuestions(questions);
+    renderPanes();
+  },
   aiStatus: () => $("ai-status")?.textContent || "",
   aiNudge: () => state.aiNudge,
   collapseSources() {
