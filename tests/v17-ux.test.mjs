@@ -53,7 +53,7 @@ async function openApp(browser) {
   return { context, page };
 }
 
-test("export buttons appear once, webhook fields save on input, and the shell is v18", () => {
+test("export buttons appear once, webhook fields save on input, and the shell is v19", () => {
   const exportNotes = [...html.matchAll(/>Export notes</g)];
   const exportSlides = [...html.matchAll(/>Export complete slides</g)];
   assert.equal(exportNotes.length, 1);
@@ -66,7 +66,7 @@ test("export buttons appear once, webhook fields save on input, and the shell is
   assert.match(html, /id="clues-include-sets"/);
   assert.match(app, /bot-webhook-url"\)\?\.addEventListener\("input"/);
   assert.match(app, /bot-webhook-key"\)\?\.addEventListener\("input"/);
-  assert.match(html, /v18/);
+  assert.match(html, /v19/);
 });
 
 test("AI organize ingests pasted Ordered notes, a fresh session resets, and sets can be combined", async () => {
@@ -147,6 +147,7 @@ test("AI organize ingests pasted Ordered notes, a fresh session resets, and sets
       const select = document.querySelector("#set-select");
       return [...select.options].find((option) => option.textContent !== "Riverside briefing")?.value || "";
     });
+    await page.click("#ordered-include-dropdown summary");
     await page.locator(`#ordered-include-sets input[value="${firstSetId}"]`).check();
     await page.waitForFunction(() => /2 sets|combined|This talk/i.test(document.querySelector("#sources-summary")?.textContent || "")
       || window.__prompter.orderedStepTitles().join(" ").includes("glorify God"));
@@ -170,6 +171,7 @@ test("AI organize ingests pasted Ordered notes, a fresh session resets, and sets
       const select = document.querySelector("#clues-set-select");
       return [...select.options].find((option) => option.textContent !== "Yard notes")?.value || "";
     });
+    await page.click("#clues-include-dropdown summary");
     await page.locator(`#clues-include-sets input[value="${firstCluesId}"]`).check();
     await page.click("#open-prompts");
     await page.fill("#clue-query", "harbor crane inspection");
