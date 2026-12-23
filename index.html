@@ -286,11 +286,29 @@
           </button>
           <div id="ai-body" class="setup-body">
           <p id="ai-status" class="status" role="status">Checking AI…</p>
-          <p class="hint">Prep-time AI organizes Ordered notes into speaking beats. Live AI can add meaning-based clues and a short nudge. The on-device engine still works offline.</p>
+          <p class="hint">Prep-time AI organizes Ordered notes into speaking beats. Clues stay on this device with keyword search unless you turn on live AI.</p>
+          <p class="eyebrow">Prep AI mode</p>
+          <div id="prep-ai-mode" class="advance-choice" role="radiogroup" aria-label="Prep AI mode">
+            <button type="button" id="prep-ai-bot" role="radio" aria-checked="true">Grok Bot (default, no API key)</button>
+            <button type="button" id="prep-ai-xai" role="radio" aria-checked="false">Direct xAI API (fast, requires XAI_API_KEY)</button>
+          </div>
+          <p id="prep-ai-xai-note" class="hint">Direct xAI API stays unavailable until XAI_API_KEY is added on Vercel.</p>
+          <p id="bot-webhook-connected" class="status" hidden>Connected via server</p>
+          <div id="bot-webhook-panel">
+            <label class="field">
+              <span>Webhook URL</span>
+              <input id="bot-webhook-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://api2.cursor.sh/automations/webhook/...">
+            </label>
+            <label class="field">
+              <span>Webhook Key</span>
+              <input id="bot-webhook-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Grok Bot webhook key">
+            </label>
+          </div>
           <label class="clue-toggle">
-            <input id="live-ai-assist" type="checkbox" checked>
+            <input id="live-ai-assist" type="checkbox">
             <span>Enable live AI assist</span>
           </label>
+          <p class="hint">Clues run locally on this device with BM25 keyword search. Live AI clues stay off by default and activate whenever XAI_API_KEY is added on Vercel.</p>
           <label id="ai-passcode-field" class="field" hidden>
             <span>Passcode</span>
             <input id="ai-passcode" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="App passcode">

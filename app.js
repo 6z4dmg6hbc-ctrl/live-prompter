@@ -1,13 +1,20 @@
 import {
   aiStatusText,
   blendAiClues,
+  botPrepReady,
   candidateChunks,
   createLiveAiGate,
   documentsFromChunks,
   fetchHealth,
+  pollPrepJob,
   postApi,
   readPasscode,
+  readWebhookKey,
+  readWebhookUrl,
+  resolvePrepAiMode,
   savePasscode,
+  saveWebhookSettings,
+  startPrepJob,
 } from "./lib/ai.js";
 import { backupFilename, buildLibraryBackup, parseLibraryBackup, restoreLibraryBackup } from "./lib/backup.js";
 import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
@@ -362,7 +369,7 @@ const liveAiGate = createLiveAiGate();
 function liveAiReady() {
   const settings = loadSettings(localStorage);
   return Boolean(
-    settings.liveAiAssist !== false &&
+    settings.liveAiAssist === true &&
       state.listening &&
       navigator.onLine !== false &&
       state.aiHealth?.aiConfigured,
@@ -411,19 +418,53 @@ async function runLiveAi(transcript) {
   }
 }
 
+function currentPrepAiMode() {
+  return resolvePrepAiMode({
+    stored: loadSettings(localStorage).prepAiMode,
+    health: state.aiHealth,
+  });
+}
+
+function renderPrepAiMode() {
+  const mode = currentPrepAiMode();
+  const bot = $("prep-ai-bot");
+  const xai = $("prep-ai-xai");
+  if (bot) bot.setAttribute("aria-checked", mode === "bot" ? "true" : "false");
+  if (xai) {
+    xai.setAttribute("aria-checked", mode === "xai" ? "true" : "false");
+    xai.disabled = !state.aiHealth?.aiConfigured;
+    xai.title = xai.disabled ? "Add XAI_API_KEY on Vercel to use Direct xAI API." : "";
+  }
+  const xaiNote = $("prep-ai-xai-note");
+  if (xaiNote) xaiNote.hidden = Boolean(state.aiHealth?.aiConfigured);
+  const connected = Boolean(state.aiHealth?.botPrepConfigured);
+  const panel = $("bot-webhook-panel");
+  const badge = $("bot-webhook-connected");
+  if (panel) panel.hidden = connected || mode !== "bot";
+  if (badge) badge.hidden = !connected || mode !== "bot";
+  const url = $("bot-webhook-url");
+  const key = $("bot-webhook-key");
+  if (url && !url.value) url.value = readWebhookUrl();
+  if (key && !key.value) key.value = readWebhookKey();
+}
+
 function renderAiStatus() {
   const status = $("ai-status");
   if (!status) return;
   status.textContent = aiStatusText({
     online: navigator.onLine,
     health: state.aiHealth,
+    prepAiMode: currentPrepAiMode(),
+    webhookUrl: readWebhookUrl(),
+    webhookKey: readWebhookKey(),
   });
   const field = $("ai-passcode-field");
   if (field) field.hidden = !state.aiHealth?.passcodeRequired;
   const toggle = $("live-ai-assist");
-  if (toggle) toggle.checked = loadSettings(localStorage).liveAiAssist !== false;
+  if (toggle) toggle.checked = loadSettings(localStorage).liveAiAssist === true;
   const pass = $("ai-passcode");
   if (pass && !pass.value) pass.value = readPasscode();
+  renderPrepAiMode();
 }
 
 async function refreshAiStatus() {
@@ -434,24 +475,39 @@ async function refreshAiStatus() {
 
 async function organizeOrderedWithAi() {
   const status = $("ai-prep-status");
-  if (status) status.textContent = "Organizing notes into speaking beats…";
   const documents = documentsFromChunks(state.chunks);
   if (!documents.length) {
     if (status) status.textContent = "Add Ordered material first.";
     return;
   }
+  const mode = currentPrepAiMode();
+  const body = {
+    goal: readPrep().goal,
+    audience: readPrep().audience,
+    language: loadSettings(localStorage).speechLanguage,
+    documents,
+  };
   try {
-    const result = await postApi(
-      "./api/ai/prep",
-      {
-        goal: readPrep().goal,
-        audience: readPrep().audience,
-        language: loadSettings(localStorage).speechLanguage,
-        documents,
-      },
-      { passcode: readPasscode() },
-    );
-    await ingestBytes(state.db, state.setId, "AI organized beats.md", new TextEncoder().encode(result.markdown));
+    let markdown = "";
+    if (mode === "xai") {
+      if (status) status.textContent = "Organizing notes into speaking beats…";
+      const result = await postApi("./api/ai/prep", body, { passcode: readPasscode() });
+      markdown = result.markdown;
+    } else {
+      if (!botPrepReady({ health: state.aiHealth, webhookUrl: readWebhookUrl(), webhookKey: readWebhookKey() })) {
+        if (status) status.textContent = "Add a Grok Bot webhook URL and key, or set them on Vercel.";
+        return;
+      }
+      if (status) status.textContent = "Grok Bot is organizing your beats…";
+      if (!state.aiHealth?.botPrepConfigured) {
+        body.webhookUrl = readWebhookUrl();
+        body.webhookKey = readWebhookKey();
+      }
+      const started = await startPrepJob(body, { passcode: readPasscode() });
+      const done = await pollPrepJob(started.jobId, started.readToken, { passcode: readPasscode() });
+      markdown = done.markdown;
+    }
+    await ingestBytes(state.db, state.setId, "AI organized beats.md", new TextEncoder().encode(markdown));
     await reload();
     if (status) status.textContent = "Added AI organized beats. Original documents are still in this set.";
   } catch (error) {
@@ -1572,6 +1628,23 @@ for (const speed of ["fast", "normal", "slow"]) {
 $("ai-organize")?.addEventListener("click", () => organizeOrderedWithAi());
 $("live-ai-assist")?.addEventListener("change", () => {
   saveSettings(localStorage, { liveAiAssist: $("live-ai-assist").checked });
+});
+$("prep-ai-bot")?.addEventListener("click", () => {
+  saveSettings(localStorage, { prepAiMode: "bot" });
+  renderAiStatus();
+});
+$("prep-ai-xai")?.addEventListener("click", () => {
+  if (!state.aiHealth?.aiConfigured) return;
+  saveSettings(localStorage, { prepAiMode: "xai" });
+  renderAiStatus();
+});
+$("bot-webhook-url")?.addEventListener("change", () => {
+  saveWebhookSettings({ url: $("bot-webhook-url").value });
+  renderAiStatus();
+});
+$("bot-webhook-key")?.addEventListener("change", () => {
+  saveWebhookSettings({ key: $("bot-webhook-key").value });
+  renderAiStatus();
 });
 $("ai-passcode")?.addEventListener("change", () => savePasscode($("ai-passcode").value));
 window.addEventListener("online", () => refreshAiStatus());

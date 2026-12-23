@@ -40,7 +40,14 @@ Under **Listening & speech**, **Language** can be English, Russian, or English +
 8. Clues starts on **Use the same material as Ordered**. If the clues should come from other files, choose **Use its own material**. That opens **Clues material**, with its own sets, uploads, paste box, and webpage link. Adding or removing a Clues document does not change the Ordered set.
 9. Under Ordered material, **AI organize into beats** can turn the active set into short speaking beats. The original documents stay in the set. Ordered and **Export complete slides** then use the new beats file as well.
 
-Under **AI assistant (Grok)**, the status line says whether AI is ready, whether `XAI_API_KEY` still needs to be added on Vercel, or that the phone is offline and using the on-device engine. **Enable live AI assist** can add meaning-based clues and a short nudge during the talk. If AI is off, slow, or unavailable, Clues keeps the local keyword search.
+Under **AI assistant (Grok)**, **Prep AI mode** chooses how those beats are organized:
+
+- **Grok Bot (default, no API key)** sends a compact job to a Grok Bot webhook. The phone polls until the beats file is ready. No xAI key is required.
+- **Direct xAI API (fast, requires XAI_API_KEY)** calls Grok on Vercel. Switch to this whenever `XAI_API_KEY` is added.
+
+If the server does not already have `PROMPTER_WEBHOOK_URL` and `PROMPTER_WEBHOOK_KEY`, Setup shows **Webhook URL** and **Webhook Key**. Those values stay in this browser. When the server is configured, Setup shows **Connected via server**.
+
+The status line says whether Grok Bot prep is ready, whether direct xAI is ready, or that the phone is offline. **Clues** stay on the phone with local BM25 keyword search. **Enable live AI assist** stays off by default. Turn it on only when you want meaning-based clues, and it activates whenever `XAI_API_KEY` is added on Vercel. If live AI is off, slow, or unavailable, Clues keeps the local keyword search.
 
 ## During the meeting
 
@@ -88,12 +95,15 @@ The same static files still work on GitHub Pages and with `python3 scripts/serve
 
 1. Import this repo into Vercel. Leave the root as the project root. No build command is required.
 2. Add environment variables:
-   - `XAI_API_KEY` — your xAI key. It stays on the server and is never sent to the browser.
+   - `PROMPTER_WEBHOOK_URL` — Grok Bot automation webhook. Used for prep-time beat organizing with no xAI key.
+   - `PROMPTER_WEBHOOK_KEY` — bearer key for that webhook. It stays on the server.
+   - `BLOB_READ_WRITE_TOKEN` — optional private Vercel Blob token for async prep jobs. Without it, local and test runs store jobs in a temp folder.
+   - `XAI_API_KEY` — optional xAI key for Direct xAI API prep and live AI clues. It stays on the server and is never sent to the browser.
    - `XAI_MODEL` — optional. The default is `grok-4.3`.
-   - `APP_PASSCODE` — optional. When set, `/api/ai/*` and `/api/fetch-page` require the `x-app-passcode` header. Enter the same passcode in Setup.
+   - `APP_PASSCODE` — optional. When set, `/api/ai/*`, `/api/fetch-page`, and `POST /api/prep-jobs` require the `x-app-passcode` header. Enter the same passcode in Setup.
 3. Deploy. Open the Vercel URL, then add that page to the Home Screen if you want the app window.
 
-`GET /api/health` reports whether the key and passcode are configured. The Grok key is not stored in this repo.
+`GET /api/health` reports whether the xAI key, Grok Bot webhook, Blob token, and passcode are configured. The Grok key and webhook key are not stored in this repo.
 
 ## Where it lives
 
@@ -117,8 +127,8 @@ npm test
 npm run demo
 ```
 
-`npm test` checks document reading, search, Clues material, settings storage, library backup, slide export, webpage links, offline listening, the Vercel AI routes, and that no API key is stored in the repo. `npm run demo` needs Google Chrome. It loads the sample notes in `samples/`, feeds a made-up transcript, and writes screenshots to `docs/screenshots/`.
+`npm test` checks document reading, search, Clues material, settings storage, library backup, slide export, webpage links, offline listening, the Vercel AI routes, Grok Bot prep jobs, and that no API key is stored in the repo. `npm run demo` needs Google Chrome. It loads the sample notes in `samples/`, feeds a made-up transcript, and writes screenshots to `docs/screenshots/`.
 
 When you add or rename a file the page loads, add it to the list in `sw.js` and change `CACHE_VERSION`. Otherwise phones keep the old copy.
 
-PDF reading uses PDF.js (Apache 2.0), stored under `vendor/pdfjs/`. Word and PowerPoint are read in the page. Search is a keyword index (BM25) on the phone, including spoken numbers such as "one hundred twelve" matching `112`. Notes stay on the phone unless you use the optional Vercel AI routes, which send only the compact prep or clue request needed for that call.
+PDF reading uses PDF.js (Apache 2.0), stored under `vendor/pdfjs/`. Word and PowerPoint are read in the page. Search is a keyword index (BM25) on the phone, including spoken numbers such as "one hundred twelve" matching `112`. Notes stay on the phone unless you use Grok Bot prep or the optional Vercel AI routes, which send only the compact prep or clue request needed for that call.
