@@ -26,7 +26,7 @@ If the icon opens Safari instead of its own window, remove the icon and add it a
 
 Setup is grouped as Session, Ordered, Clues, Listening & speech, and Session actions. Tap a section header to collapse or expand it. The app remembers which sections are collapsed. Scroll that screen to reach every group.
 
-Under Clues, **Fine-tune Clues** changes how spoken words pull notes. The defaults match the earlier Clues behavior. **Reset Clues tuning to defaults** puts those controls back.
+Under Clues, **Fine-tune Clues** changes how spoken words pull notes. The defaults listen back 18 words, update quickly, and give less weight to earlier speech so a new topic can rise as soon as you say it. **Fast & Focused** applies that same snappy preset. **Reset Clues tuning to defaults** puts those controls back.
 
 Under **Listening & speech**, **Language** can be English, Russian, or English + Russian. The screen stays in English. English is the default. Russian notes and Russian speech work when Russian is selected. English + Russian listens in one language at a time and switches between them. iPhone and iPad cannot listen to both languages at the same moment, so a short phrase in the language it is not listening for can be missed until listening switches. The transcript stays.
 
@@ -38,11 +38,11 @@ Under **Listening & speech**, **Language** can be English, Russian, or English +
 6. Or paste a webpage link and tap **Add webpage**. A bare host such as `example.com/article` becomes `https://`. When the Vercel helper is available, Live Prompter asks `/api/fetch-page` to read the page, which avoids browser CORS blocks. If that helper is missing or the phone is offline, it tries a direct browser fetch. If the site still cannot be read, the app asks you to paste the text or save the page as a PDF.
 7. Name a set (for example "September outage") and tap **Add set** when the next meeting should not use this meeting's files. **Remove** drops one file. **Delete this set** drops the set. The **Source set** is where new documents go. When more than one Ordered set exists, open **Also include** and check the other sets to walk them together.
 8. Clues starts on **Use the same material as Ordered**. If the clues should come from other files, choose **Use its own material**. That opens **Clues material**, with its own sets, uploads, paste box, and webpage link. Adding or removing a Clues document does not change the Ordered set. When more than one Clues set exists, open **Also include** and check the other Clues sets to search them together.
-9. Under Ordered material, **AI organize into beats** can turn the included Ordered sets into short speaking beats. If text is still in **Paste text or notes**, that paste is saved first. The original documents stay in the set. Ordered and **Export complete slides** then use the new beats file as well.
+9. Under Ordered material, **AI organize into beats** can turn the included Ordered sets into short speaking beats. If text is still in **Paste text or notes**, that paste is saved first. The original documents stay in the set. Ordered and **Export complete slides** then use the new beats file as well. **Include AI guiding questions** is optional. Turn it on before organizing if you want questions for each beat. Questions follow the beat heading, so an earlier original note does not pick up another beat's questions. On the Ordered pane, **Guiding Qs** shows those questions on the right, and **Hide Qs** puts them away.
 
 Under **AI assistant (Grok)**, **Prep AI mode** chooses how those beats are organized:
 
-- **Grok Bot (default, no API key)** sends a compact job to a Grok Bot webhook. The phone polls until the beats file is ready. No xAI key is required.
+- **Grok Bot (default, no API key)** sends a compact job to a Grok Bot webhook. The phone polls until the beats file is ready. No xAI key is required. The job payload includes `includeGuidingQuestions`. When that flag is true, the callback should return `markdown` plus `guidingQuestions`: an array of `{ beatIndex, heading, questions }`.
 - **Direct xAI API (fast, requires XAI_API_KEY)** calls Grok on Vercel. Switch to this whenever `XAI_API_KEY` is added.
 
 If the server does not already have `PROMPTER_WEBHOOK_URL` and `PROMPTER_WEBHOOK_KEY`, Setup shows **Webhook URL** and **Webhook Key**. Those values stay in this browser. When the server is configured, Setup shows **Connected via server**.
@@ -57,7 +57,7 @@ With listening off, Ordered moves with Prev and Next. If Ordered is set to Timed
 
 If you tap **Start listening** while the phone is offline, or live listening fails because there is no connection, the Hearing strip says that live listening needs an internet connection. Ordered still works with Prev, Next, or Timed. Clues still works if you type a search.
 
-**Ordered** walks the notes from the first point to the last. Each step is a speaking beat: the heading stays with the lines under it, and the pane shows the step you are on, the point up next, and Prev / Next. In Setup, Ordered can wait until you have talked through the point, or move on a timer.
+**Ordered** walks the notes from the first point to the last. Each step is a speaking beat: the heading stays with the lines under it, and the pane shows the step you are on, the point up next, and Prev / Next. In Setup, Ordered can wait until you have talked through the point, or move on a timer. If guiding questions were generated, **Guiding Qs** opens them on the right for the current beat. Tap a question to mark it asked. **Start a fresh session** clears those marks.
 
 **Clues** pulls the notes that match whatever you just said. Matches start after a couple of words and follow the latest part of the talk. The search box at the top of Clues looks up a word yourself, and clearing it goes back to live matching. In Setup, Clues can auto-search as you speak, and it can focus on just what you said or on recent context. When Clues has its own material, that search uses those documents. Otherwise it uses the Ordered material.
 

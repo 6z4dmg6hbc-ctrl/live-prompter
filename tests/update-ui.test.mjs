@@ -67,7 +67,7 @@ test("Settings offers Update app, shows the version, and refuses an offline relo
       status: document.querySelector("#update-status")?.textContent || "",
     }));
     assert.equal(panel.heading, "Settings");
-    assert.equal(panel.version, "v19");
+    assert.equal(panel.version, "v20");
     assert.equal(panel.button, "Update app");
     assert.equal(await page.locator("#close-settings").isVisible(), true);
     await page.screenshot({ path: `${shots}/iphone-settings-update.png` });
@@ -84,7 +84,7 @@ test("Settings offers Update app, shows the version, and refuses an offline relo
     }));
     assert.equal(offline.status, "You're offline — connect to the internet to update.");
     assert.equal(offline.stillOpen, true);
-    assert.equal(offline.version, "v19");
+    assert.equal(offline.version, "v20");
     await page.screenshot({ path: `${shots}/iphone-settings-update-offline.png` });
 
     await page.click("#settings-speech");

@@ -332,3 +332,102 @@ test("status copy keeps the real recognition error instead of the missing-window
   assert.match(app, /code === "audio-capture"/);
   assert.match(app, /code === "recognition-start-failed"/);
 });
+
+test("syncLanguage aborts the old recognizer and restarts after a settle delay", () => {
+  FakeRecognition.instances = [];
+  FakeRecognition.throwOnStart = false;
+  const clock = queuedSchedule();
+  let language = "en";
+  const listener = createListener({
+    Recognition: FakeRecognition,
+    schedule: clock.schedule,
+    clear: clock.clear,
+    getSettings: () => ({ speechLanguage: language }),
+  });
+  assert.equal(listener.start(), "captions");
+  const first = FakeRecognition.instances[0];
+  language = "ru";
+  assert.equal(listener.syncLanguage(), "captions");
+  assert.equal(first.aborted, true);
+  assert.equal(FakeRecognition.instances.length, 1);
+  assert.equal(listener.listening, true);
+  assert.equal(clock.queued.length, 1);
+  assert.equal(clock.queued[0].ms, 150);
+  clock.queued[0].fn();
+  assert.equal(FakeRecognition.instances.length, 2);
+  assert.equal(FakeRecognition.instances[1].lang, "ru-RU");
+  assert.equal(FakeRecognition.instances[1].started, 1);
+  listener.stop();
+});
+
+test("syncLanguage does nothing when listening is off", () => {
+  FakeRecognition.instances = [];
+  FakeRecognition.throwOnStart = false;
+  const clock = queuedSchedule();
+  const listener = createListener({
+    Recognition: FakeRecognition,
+    schedule: clock.schedule,
+    clear: clock.clear,
+    getSettings: () => ({ speechLanguage: "ru" }),
+  });
+  assert.equal(listener.syncLanguage(), "idle");
+  assert.equal(FakeRecognition.instances.length, 0);
+  assert.equal(clock.queued.length, 0);
+  assert.equal(listener.listening, false);
+  assert.equal(listener.start(), "captions");
+  assert.equal(FakeRecognition.instances[0].lang, "ru-RU");
+  listener.stop();
+});
+
+test("a delayed language restart is cancelled when Stop is tapped", () => {
+  FakeRecognition.instances = [];
+  FakeRecognition.throwOnStart = false;
+  const clock = queuedSchedule();
+  let language = "en";
+  const listener = createListener({
+    Recognition: FakeRecognition,
+    schedule: clock.schedule,
+    clear: clock.clear,
+    getSettings: () => ({ speechLanguage: language }),
+  });
+  listener.start();
+  language = "ru";
+  listener.syncLanguage();
+  listener.stop();
+  assert.equal(listener.listening, false);
+  clock.queued[0]?.fn();
+  assert.equal(FakeRecognition.instances.length, 1);
+  assert.equal(listener.listening, false);
+});
+
+test("force start releases a wedged recognizer and Stop always clears listening", () => {
+  FakeRecognition.instances = [];
+  FakeRecognition.throwOnStart = false;
+  const clock = queuedSchedule();
+  const listener = createListener({
+    Recognition: FakeRecognition,
+    schedule: clock.schedule,
+    clear: clock.clear,
+    getSettings: () => ({}),
+  });
+  assert.equal(listener.start(), "captions");
+  assert.equal(listener.start(), "captions");
+  assert.equal(FakeRecognition.instances.length, 1);
+  assert.equal(listener.start({ force: true }), "captions");
+  assert.equal(FakeRecognition.instances[0].aborted, true);
+  assert.equal(FakeRecognition.instances.length, 2);
+  assert.equal(FakeRecognition.instances[1].started, 1);
+  assert.equal(listener.listening, true);
+  listener.stop();
+  assert.equal(listener.listening, false);
+  assert.equal(listener.mode, "idle");
+  assert.equal(FakeRecognition.instances[1].aborted, true);
+});
+
+test("openPrompts stops an active listener so Start listening can run again", async () => {
+  const { readFileSync } = await import("node:fs");
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const openPrompts = app.slice(app.indexOf("function openPrompts()"), app.indexOf("function openPrompts()") + 280);
+  assert.match(openPrompts, /listener\.stop\(\)/);
+  assert.match(app, /listener\.start\(\{\s*force:\s*true\s*\}\)/);
+});
