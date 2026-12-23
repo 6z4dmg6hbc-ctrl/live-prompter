@@ -21,6 +21,7 @@ test("Clues tuning defaults match the previous search behavior", () => {
     ordered: false,
     clues: false,
     speech: false,
+    ai: false,
     actions: false,
   });
   assert.equal(clueRefreshDelay("normal"), 280);

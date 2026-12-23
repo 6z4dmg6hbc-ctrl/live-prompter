@@ -248,6 +248,32 @@ button { cursor: pointer; }
 .speech-group { border-left: 4px solid #8aa399; }
 .speech-group h2 { color: var(--hearing-label); }
 
+.ai-group { border-left: 4px solid #6b7c93; }
+.ai-group h2 { color: #2c3d52; }
+
+.ai-nudge {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #eef3f8;
+  color: #243140;
+  font-size: 15px;
+}
+
+.ai-nudge p { margin: 0; flex: 1; }
+
+.ai-nudge button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: #2c3d52;
+  font-weight: 700;
+}
+
 .actions-group { border-left: 4px solid #8aa399; }
 .actions-group h2 { color: var(--text); }
 
@@ -313,10 +339,22 @@ textarea {
   overflow: auto;
 }
 
-.paste-box {
+.paste-box,
+.webpage-box {
   display: grid;
   gap: 8px;
   margin: 8px 0;
+}
+
+.webpage-box {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+
+.webpage-status {
+  grid-column: 1 / -1;
+  margin: 0;
+  min-height: 1.2em;
 }
 
 .paste-toggle { justify-self: start; }
@@ -788,6 +826,18 @@ textarea.is-expanded { resize: none; }
   gap: 8px;
 }
 
+.offline-listen-notice {
+  margin: 8px 0 0;
+  color: var(--hearing-text);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.transcript:has(.offline-listen-notice:not([hidden])) {
+  max-height: none;
+  overflow: visible;
+}
+
 .listening-off p {
   margin: 0;
   font-weight: 700;
@@ -904,6 +954,11 @@ textarea.is-expanded { resize: none; }
   margin-top: 0;
 }
 
+.app.is-live .transcript:has(.offline-listen-notice:not([hidden])) {
+  max-height: none;
+  overflow: visible;
+}
+
 .app.is-live .panes {
   order: 2;
   flex: 1 1 auto;
@@ -915,7 +970,9 @@ textarea.is-expanded { resize: none; }
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: 1fr auto;
-  grid-template-areas: "stop export";
+  grid-template-areas:
+    "stop export"
+    "slides slides";
   align-items: center;
 }
 
@@ -936,6 +993,12 @@ textarea.is-expanded { resize: none; }
 .app.is-live #export {
   grid-area: export;
   width: auto;
+}
+
+.app.is-live #export-slides {
+  grid-area: slides;
+  width: auto;
+  justify-self: start;
 }
 
 .app.is-live #status { display: none; }

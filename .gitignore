@@ -2,3 +2,6 @@
 node_modules/
 *.log
 demo-output/
+.env
+.env.local
+.vercel

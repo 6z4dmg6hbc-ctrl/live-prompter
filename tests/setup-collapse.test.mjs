@@ -49,7 +49,7 @@ test("Setup section collapse survives a reload and settings still scroll", async
     await page.waitForFunction(() => window.__prompter && window.__prompter.ready);
 
     const open = await page.evaluate(() => [...document.querySelectorAll(".setup-toggle")].map((button) => button.getAttribute("aria-expanded")));
-    assert.deepEqual(open, ["true", "true", "true", "true", "true"]);
+    assert.deepEqual(open, ["true", "true", "true", "true", "true", "true"]);
 
     await page.click('[data-setup-section="session"] .setup-toggle');
     await page.click('[data-setup-section="ordered"] .setup-toggle');
@@ -84,7 +84,7 @@ test("Setup section collapse survives a reload and settings still scroll", async
     const scrolled = await page.evaluate(() => {
       const stage = document.querySelector("#stage");
       stage.scrollTop = stage.scrollHeight;
-      const last = document.querySelector("#export").getBoundingClientRect();
+      const last = document.querySelector("#export-slides").getBoundingClientRect();
       return {
         overflowY: getComputedStyle(stage).overflowY,
         scrollTop: stage.scrollTop,
