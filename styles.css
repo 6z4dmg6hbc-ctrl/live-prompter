@@ -248,6 +248,32 @@ button { cursor: pointer; }
 .speech-group { border-left: 4px solid #8aa399; }
 .speech-group h2 { color: var(--hearing-label); }
 
+.ai-group { border-left: 4px solid #6b7c93; }
+.ai-group h2 { color: #2c3d52; }
+
+.ai-nudge {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #eef3f8;
+  color: #243140;
+  font-size: 15px;
+}
+
+.ai-nudge p { margin: 0; flex: 1; }
+
+.ai-nudge button {
+  flex: 0 0 auto;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: #2c3d52;
+  font-weight: 700;
+}
+
 .actions-group { border-left: 4px solid #8aa399; }
 .actions-group h2 { color: var(--text); }
 

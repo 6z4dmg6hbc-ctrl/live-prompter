@@ -1,9 +1,20 @@
+import {
+  aiStatusText,
+  blendAiClues,
+  candidateChunks,
+  createLiveAiGate,
+  documentsFromChunks,
+  fetchHealth,
+  postApi,
+  readPasscode,
+  savePasscode,
+} from "./lib/ai.js";
 import { backupFilename, buildLibraryBackup, parseLibraryBackup, restoreLibraryBackup } from "./lib/backup.js";
 import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
 import { createSet, deleteSet, listFiles, listSets, openDb, saveSession, setLane } from "./lib/db.js";
 import { chunksForSet, clueSourceChunks, ingestBytes, removeStoredFile } from "./lib/library.js";
 import { isOffline, offlineListenNotice } from "./lib/offline.js";
-import { buildIndex, clueResults } from "./lib/retrieve.js";
+import { buildIndex, clueResults, search } from "./lib/retrieve.js";
 import {
   advanceOrdered,
   applyManualStep,
@@ -51,6 +62,10 @@ const state = {
   clueTimer: 0,
   saveTimer: 0,
   offlineNotice: false,
+  aiHealth: null,
+  aiNudge: "",
+  aiNudgeHidden: false,
+  aiClues: [],
 };
 
 function readPins() {
@@ -338,7 +353,110 @@ function applyClueResults() {
     prep: readPrep(),
     tuning: clueTuning(settings),
   });
-  state.materialStack = mergeClueStack(state.materialStack, incoming, state.pins);
+  const blended = state.aiClues?.length ? blendAiClues(incoming, state.aiClues, chunks) : incoming;
+  state.materialStack = mergeClueStack(state.materialStack, blended, state.pins);
+}
+
+const liveAiGate = createLiveAiGate();
+
+function liveAiReady() {
+  const settings = loadSettings(localStorage);
+  return Boolean(
+    settings.liveAiAssist !== false &&
+      state.listening &&
+      navigator.onLine !== false &&
+      state.aiHealth?.aiConfigured,
+  );
+}
+
+function scheduleLiveAi() {
+  if (!liveAiReady()) return;
+  const transcript = transcriptNow();
+  if (!liveAiGate.shouldRequest(transcript)) return;
+  liveAiGate.begin(transcript);
+  runLiveAi(transcript).finally(() => liveAiGate.end());
+}
+
+async function runLiveAi(transcript) {
+  const settings = loadSettings(localStorage);
+  const chunks = clueSourceChunks({
+    cluesMaterial: settings.cluesMaterial,
+    orderedChunks: state.chunks,
+    ownChunks: state.cluesChunks,
+  });
+  const ranked = search(buildIndex(chunks), transcript, 10, clueTuning(settings)).map((item) => item.chunk);
+  const pool = ranked.length ? ranked : chunks;
+  try {
+    const result = await postApi(
+      "./api/ai/clues",
+      {
+        goal: readPrep().goal,
+        audience: readPrep().audience,
+        language: settings.speechLanguage,
+        recentTranscript: transcript.slice(-1200),
+        currentStep: state.steps[state.stepIndex] || null,
+        candidateChunks: candidateChunks(pool, 10),
+      },
+      { passcode: readPasscode() },
+    );
+    state.aiClues = result.clues || [];
+    if (result.nudge) {
+      state.aiNudge = result.nudge;
+      state.aiNudgeHidden = false;
+    }
+    applyClueResults();
+    renderPanes();
+  } catch {
+    // Local BM25 clues stay on screen if live AI is slow or unavailable.
+  }
+}
+
+function renderAiStatus() {
+  const status = $("ai-status");
+  if (!status) return;
+  status.textContent = aiStatusText({
+    online: navigator.onLine,
+    health: state.aiHealth,
+  });
+  const field = $("ai-passcode-field");
+  if (field) field.hidden = !state.aiHealth?.passcodeRequired;
+  const toggle = $("live-ai-assist");
+  if (toggle) toggle.checked = loadSettings(localStorage).liveAiAssist !== false;
+  const pass = $("ai-passcode");
+  if (pass && !pass.value) pass.value = readPasscode();
+}
+
+async function refreshAiStatus() {
+  const result = await fetchHealth({ online: navigator.onLine });
+  state.aiHealth = result.ok ? result.health : null;
+  renderAiStatus();
+}
+
+async function organizeOrderedWithAi() {
+  const status = $("ai-prep-status");
+  if (status) status.textContent = "Organizing notes into speaking beats…";
+  const documents = documentsFromChunks(state.chunks);
+  if (!documents.length) {
+    if (status) status.textContent = "Add Ordered material first.";
+    return;
+  }
+  try {
+    const result = await postApi(
+      "./api/ai/prep",
+      {
+        goal: readPrep().goal,
+        audience: readPrep().audience,
+        language: loadSettings(localStorage).speechLanguage,
+        documents,
+      },
+      { passcode: readPasscode() },
+    );
+    await ingestBytes(state.db, state.setId, "AI organized beats.md", new TextEncoder().encode(result.markdown));
+    await reload();
+    if (status) status.textContent = "Added AI organized beats. Original documents are still in this set.";
+  } catch (error) {
+    if (status) status.textContent = error.message || "AI organize is unavailable. Ordered still uses the original notes.";
+  }
 }
 
 function scheduleClueSearch(delay = 280) {
@@ -406,6 +524,23 @@ function renderClues(pane) {
       ? "Type a topic to search your notes"
       : "Matched to what you just said";
   pane.append(heading, bar, kicker);
+  if (state.aiNudge && !state.aiNudgeHidden) {
+    const nudge = document.createElement("div");
+    nudge.className = "ai-nudge";
+    nudge.id = "ai-nudge";
+    const text = document.createElement("p");
+    text.textContent = state.aiNudge;
+    const dismiss = document.createElement("button");
+    dismiss.type = "button";
+    dismiss.id = "ai-nudge-dismiss";
+    dismiss.textContent = "Hide";
+    dismiss.addEventListener("click", () => {
+      state.aiNudgeHidden = true;
+      renderPanes();
+    });
+    nudge.append(text, dismiss);
+    pane.append(nudge);
+  }
   if (!state.materialStack.length) {
     const note = document.createElement("p");
     note.className = "pane-note";
@@ -679,6 +814,7 @@ function refresh() {
   rememberShown();
   renderPanes();
   saveSessionSoon();
+  scheduleLiveAi();
 }
 
 let wakeLock = null;
@@ -703,6 +839,7 @@ const listener = createListener({
     saveSessionSoon();
     if (followTalk()) renderPanes();
     scheduleClueSearch(clueRefreshDelay(loadSettings(localStorage).cluesUpdateSpeed, { final: true }));
+    scheduleLiveAi();
   },
   onInterim(text) {
     state.interim = text || "";
@@ -1008,7 +1145,17 @@ function setWebpageStatus(field, text) {
 async function addWebpage(setId, field) {
   if (!setId) return;
   setWebpageStatus(field, "Loading webpage…");
-  const page = await fetchWebpage($(field).value, { online: navigator.onLine });
+  const page = await fetchWebpage($(field).value, {
+    online: navigator.onLine,
+    serverFetch: async (url) => {
+      if (navigator.onLine === false) return null;
+      try {
+        return await postApi("./api/fetch-page", { url }, { passcode: readPasscode() });
+      } catch {
+        return null;
+      }
+    },
+  });
   if (!page.ok) {
     setWebpageStatus(field, page.message);
     return;
@@ -1321,6 +1468,8 @@ window.__prompter = {
   exportLibraryBackup: () => buildLibraryBackup(state.db, libraryMetadata()),
   completeSlidesHtml: () => completeSlidesHtml(),
   orderedStepTitles: () => state.steps.map((step) => step.title),
+  aiStatus: () => $("ai-status")?.textContent || "",
+  aiNudge: () => state.aiNudge,
   collapseSources() {
     $("ordered-sources").open = false;
     $("clues-sources").open = false;
@@ -1420,6 +1569,17 @@ for (const speed of ["fast", "normal", "slow"]) {
   });
 }
 
+$("ai-organize")?.addEventListener("click", () => organizeOrderedWithAi());
+$("live-ai-assist")?.addEventListener("change", () => {
+  saveSettings(localStorage, { liveAiAssist: $("live-ai-assist").checked });
+});
+$("ai-passcode")?.addEventListener("change", () => savePasscode($("ai-passcode").value));
+window.addEventListener("online", () => refreshAiStatus());
+window.addEventListener("offline", () => {
+  state.aiHealth = null;
+  renderAiStatus();
+});
+
 $("clues-tune-reset").addEventListener("click", () => {
   saveSettings(localStorage, { ...CLUE_TUNING_DEFAULTS });
   applyClueTuningLive();
@@ -1447,6 +1607,7 @@ async function init() {
     await ensureCluesSet();
   }
   await reload();
+  await refreshAiStatus();
   window.__prompter.ready = true;
 }
 

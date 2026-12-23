@@ -35,9 +35,12 @@ Under **Listening & speech**, **Language** can be English, Russian, or English +
 3. Safari cannot take a whole folder. Select the files you want. You can select more than one.
 4. PDF, Word, PowerPoint, Pages, Keynote, Numbers, Excel, text, Markdown, CSV, RTF, and HTML work. Pages, Keynote, and Numbers files saved on a Mac, iPhone, or iPad are read on the phone. The Files list does not grey files out. If a file has no text Live Prompter can read, it still stays in the set and says to export it as PDF or Word. An older `.doc` or `.ppt` file is one of those.
 5. Or paste a note into the box and tap **Add pasted notes**. The box grows as you paste. Tap **Expand** to make it most of the screen, then **Collapse** to shrink it. On a computer you can also drag the corner to change the height.
-6. Or paste a webpage link and tap **Add webpage**. A bare host such as `example.com/article` becomes `https://`. Live Prompter reads the page in the browser and stores the title, the readable text, and the link. Many websites block another site from loading their pages. If that happens, the app says so and asks you to paste the text or save the page as a PDF. It does not send the link through a third-party proxy.
+6. Or paste a webpage link and tap **Add webpage**. A bare host such as `example.com/article` becomes `https://`. When the Vercel helper is available, Live Prompter asks `/api/fetch-page` to read the page, which avoids browser CORS blocks. If that helper is missing or the phone is offline, it tries a direct browser fetch. If the site still cannot be read, the app asks you to paste the text or save the page as a PDF.
 7. Name a set (for example "September outage") and tap **Add set** when the next meeting should not use this meeting's files. **Remove** drops one file. **Delete this set** drops the set.
 8. Clues starts on **Use the same material as Ordered**. If the clues should come from other files, choose **Use its own material**. That opens **Clues material**, with its own sets, uploads, paste box, and webpage link. Adding or removing a Clues document does not change the Ordered set.
+9. Under Ordered material, **AI organize into beats** can turn the active set into short speaking beats. The original documents stay in the set. Ordered and **Export complete slides** then use the new beats file as well.
+
+Under **AI assistant (Grok)**, the status line says whether AI is ready, whether `XAI_API_KEY` still needs to be added on Vercel, or that the phone is offline and using the on-device engine. **Enable live AI assist** can add meaning-based clues and a short nudge during the talk. If AI is off, slow, or unavailable, Clues keeps the local keyword search.
 
 ## During the meeting
 
@@ -79,6 +82,19 @@ Under Session actions, **Export library backup** saves every Ordered and Clues s
 
 Open the app once while you are online so it can store itself. After that it can open with no signal. Ordered and Clues still use the notes already on the phone. Live listening needs a connection unless the phone's own dictation can run without one. Adding a webpage also needs a connection. iOS may delete the saved copy if the app is unused for a long time; open it once online and it saves again.
 
+## Deploy on Vercel with Grok
+
+The same static files still work on GitHub Pages and with `python3 scripts/serve.py`. AI needs the Vercel functions in `api/`.
+
+1. Import this repo into Vercel. Leave the root as the project root. No build command is required.
+2. Add environment variables:
+   - `XAI_API_KEY` — your xAI key. It stays on the server and is never sent to the browser.
+   - `XAI_MODEL` — optional. The default is `grok-4.3`.
+   - `APP_PASSCODE` — optional. When set, `/api/ai/*` and `/api/fetch-page` require the `x-app-passcode` header. Enter the same passcode in Setup.
+3. Deploy. Open the Vercel URL, then add that page to the Home Screen if you want the app window.
+
+`GET /api/health` reports whether the key and passcode are configured. The Grok key is not stored in this repo.
+
 ## Where it lives
 
 The page is [https://6z4dmg6hbc-ctrl.github.io/live-prompter/](https://6z4dmg6hbc-ctrl.github.io/live-prompter/). GitHub Pages serves the root of `main` on [github.com/6z4dmg6hbc-ctrl/live-prompter](https://github.com/6z4dmg6hbc-ctrl/live-prompter). The `.nojekyll` file tells Pages to publish the files as they are.
@@ -101,8 +117,8 @@ npm test
 npm run demo
 ```
 
-`npm test` checks document reading, search, Clues material, settings storage, library backup, slide export, webpage links, offline listening, and that no API key is stored in the repo. `npm run demo` needs Google Chrome. It loads the sample notes in `samples/`, feeds a made-up transcript, and writes screenshots to `docs/screenshots/`.
+`npm test` checks document reading, search, Clues material, settings storage, library backup, slide export, webpage links, offline listening, the Vercel AI routes, and that no API key is stored in the repo. `npm run demo` needs Google Chrome. It loads the sample notes in `samples/`, feeds a made-up transcript, and writes screenshots to `docs/screenshots/`.
 
 When you add or rename a file the page loads, add it to the list in `sw.js` and change `CACHE_VERSION`. Otherwise phones keep the old copy.
 
-PDF reading uses PDF.js (Apache 2.0), stored under `vendor/pdfjs/`. Word and PowerPoint are read in the page. Search is a keyword index (BM25) on the phone, including spoken numbers such as "one hundred twelve" matching `112`. Nothing in the library is uploaded.
+PDF reading uses PDF.js (Apache 2.0), stored under `vendor/pdfjs/`. Word and PowerPoint are read in the page. Search is a keyword index (BM25) on the phone, including spoken numbers such as "one hundred twelve" matching `112`. Notes stay on the phone unless you use the optional Vercel AI routes, which send only the compact prep or clue request needed for that call.

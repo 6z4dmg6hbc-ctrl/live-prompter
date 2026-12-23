@@ -99,7 +99,12 @@ test("service worker precaches the shell and never caches API calls", () => {
   assert.match(app, /wakeLock/);
   assert.match(app, /navigator\.share/);
   assert.doesNotMatch(html, /(?:href|src)="\//);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v13"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v14"/);
+  assert.match(html, /id="ai-organize"/);
+  assert.match(html, /id="ai-status"/);
+  assert.match(html, /id="live-ai-assist"/);
+  assert.match(html, /AI organize into beats/);
+  assert.match(sw, /\/api\//);
   assert.match(html, /id="export-library"/);
   assert.match(html, /id="import-library"/);
   assert.match(html, /id="export-slides"/);
@@ -131,7 +136,8 @@ test("service worker precaches the shell and never caches API calls", () => {
   assert.match(html, /id="speech-settings"/);
   assert.match(css, /\.stage \{[\s\S]*overflow-y:\s*auto/);
   assert.match(css, /\.app\.is-live\.setup-open #setup-panel \{[\s\S]*overflow-y:\s*auto/);
-  assert.doesNotMatch(html, /Grok/);
+  assert.match(html, /AI assistant \(Grok\)/);
+  assert.doesNotMatch(html, /Grok suggestions/);
   assert.doesNotMatch(manifest.description, /Grok/);
   assert.match(html, /data-paste-toggle="paste"/);
   assert.match(html, /data-paste-toggle="clues-paste"/);
