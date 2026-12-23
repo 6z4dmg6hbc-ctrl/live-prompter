@@ -534,9 +534,14 @@ async function organizeOrderedWithAi() {
       guidingQuestions = done.guidingQuestions;
     }
     await ingestBytes(state.db, state.setId, "AI organized beats.md", new TextEncoder().encode(markdown));
-    if (includeGuidingQuestions) await saveGuidingQuestions(guidingQuestions);
+    const nextQuestions = normalizeGuidingQuestions(guidingQuestions);
+    if (includeGuidingQuestions && nextQuestions.length) await saveGuidingQuestions(nextQuestions);
     await reload();
-    if (status) status.textContent = "Added AI organized beats. Original documents are still in this set.";
+    if (status) {
+      status.textContent = includeGuidingQuestions && !nextQuestions.length
+        ? "Added AI organized beats. Original documents are still in this set. No guiding questions came back, so any earlier questions were kept."
+        : "Added AI organized beats. Original documents are still in this set.";
+    }
   } catch (error) {
     if (status) status.textContent = error.message || "AI organize is unavailable. Ordered still uses the original notes.";
   }
@@ -771,7 +776,12 @@ function renderGuidingPanel(current, index) {
       generate.className = "secondary";
       generate.id = "guiding-qs-generate";
       generate.textContent = "AI organize into beats";
-      generate.addEventListener("click", () => organizeOrderedWithAi());
+      generate.addEventListener("click", () => {
+        saveSettings(localStorage, { includeGuidingQuestions: true });
+        const toggle = $("include-guiding-questions");
+        if (toggle) toggle.checked = true;
+        organizeOrderedWithAi();
+      });
       panel.append(generate);
     }
     return panel;
@@ -830,10 +840,16 @@ function renderOrdered(pane) {
   head.append(heading, toggle);
   pane.append(head);
   if (!state.steps.length) {
+    const layout = document.createElement("div");
+    layout.className = "ordered-layout";
+    const main = document.createElement("div");
+    main.className = "ordered-main";
     const note = document.createElement("p");
     note.className = "pane-note";
     note.textContent = "Add your notes. Ordered mode walks them from the first point to the last.";
-    pane.append(note);
+    main.append(note);
+    layout.append(main, renderGuidingPanel(null, 0));
+    pane.append(layout);
     return;
   }
   const index = clampIndex(state.stepIndex, state.steps.length);

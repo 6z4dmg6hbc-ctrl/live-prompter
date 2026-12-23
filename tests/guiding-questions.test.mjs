@@ -70,6 +70,13 @@ test("guiding questions normalize, match a beat, and keep general questions", ()
     "How long is the lead time?",
     "What decision do we need?",
   ]);
+  assert.deepEqual(questionsForBeat(questions, { index: 0, heading: "Riverside summer briefing" }), [
+    "What decision do we need?",
+  ]);
+  assert.deepEqual(
+    questionsForBeat(questions, { index: 8, heading: "Summer peak" }),
+    ["What was the peak?", "What decision do we need?"],
+  );
   assert.equal(hasGuidingQuestions(questions), true);
   assert.equal(hasGuidingQuestions([]), false);
 });
@@ -226,8 +233,12 @@ test("Grok Bot prep stores includeGuidingQuestions and returns callback guiding 
 test("Setup and Ordered markup include the guiding questions controls", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   assert.match(html, /id="include-guiding-questions"/);
   assert.match(html, /Include AI guiding questions/);
   assert.match(app, /includeGuidingQuestions/);
   assert.match(app, /guidingQuestions/);
+  assert.match(app, /normalizeGuidingQuestions\(guidingQuestions\)/);
+  assert.match(readme, /includeGuidingQuestions/);
+  assert.match(readme, /guidingQuestions/);
 });

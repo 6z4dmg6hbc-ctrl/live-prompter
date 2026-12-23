@@ -190,6 +190,16 @@ test("Ordered guiding questions stay hideable on the right and follow Prev/Next"
     await page.click("#guiding-qs-panel button, #guiding-qs-panel li");
     const asked = await page.evaluate(() => document.querySelector("#guiding-qs-panel .is-asked, #guiding-qs-panel [aria-pressed='true']") != null);
     assert.equal(asked, true);
+    await page.click("#open-setup");
+    await page.click("#new-session");
+    await page.waitForFunction(() => /Started a fresh session/.test(
+      `${document.querySelector("#session-status")?.textContent || ""} ${document.querySelector("#status")?.textContent || ""}`,
+    ));
+    await page.click("#open-prompts");
+    await page.waitForFunction(() => document.querySelector(".app").classList.contains("is-live"));
+    if (await page.locator("#guiding-qs-panel").isHidden()) await page.click("#guiding-qs-toggle");
+    const resetAsked = await page.evaluate(() => document.querySelector("#guiding-qs-panel .is-asked, #guiding-qs-panel [aria-pressed='true']") != null);
+    assert.equal(resetAsked, false);
 
     await page.click("#guiding-qs-toggle");
     await page.waitForFunction(() => document.querySelector("#guiding-qs-panel")?.hidden !== false);
