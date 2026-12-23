@@ -250,6 +250,18 @@ button { cursor: pointer; }
 
 .ai-group { border-left: 4px solid #6b7c93; }
 .ai-group h2 { color: #2c3d52; }
+.ai-group .eyebrow { margin: 12px 0 8px; color: #2c3d52; }
+.ai-group .advance-choice { margin: 0 0 10px; }
+.ai-group .advance-choice button[aria-checked="true"] {
+  background: #eef3f8;
+  border-color: #6b7c93;
+  color: #243140;
+}
+.ai-group .advance-choice button:disabled {
+  opacity: 0.55;
+}
+#bot-webhook-panel { display: grid; gap: 10px; margin: 0 0 10px; }
+#bot-webhook-connected { margin: 0 0 10px; }
 
 .ai-nudge {
   display: flex;

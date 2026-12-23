@@ -8,14 +8,70 @@ import {
   createLiveAiGate,
   documentsFromChunks,
   fetchHealth,
+  pollPrepJob,
+  resolvePrepAiMode,
+  startPrepJob,
 } from "../lib/ai.js";
 import { fetchWebpage } from "../lib/webpage.js";
 
-test("AI status text covers ready, missing key, and offline fallback", () => {
+test("AI status text covers Grok Bot prep, direct xAI, missing setup, and offline fallback", () => {
   assert.equal(aiStatusText({ online: false }), "Offline — using on-device engine");
-  assert.equal(aiStatusText({ online: true, health: { aiConfigured: false } }), "Add XAI_API_KEY on Vercel to enable AI");
-  assert.equal(aiStatusText({ online: true, health: { aiConfigured: true } }), "AI ready");
+  assert.equal(
+    aiStatusText({ online: true, health: { aiConfigured: false, botPrepConfigured: true }, prepAiMode: "bot" }),
+    "Grok Bot prep ready",
+  );
+  assert.equal(
+    aiStatusText({ online: true, health: { aiConfigured: true, botPrepConfigured: false }, prepAiMode: "xai" }),
+    "AI ready",
+  );
+  assert.equal(
+    aiStatusText({ online: true, health: { aiConfigured: false, botPrepConfigured: false }, prepAiMode: "bot" }),
+    "Add a Grok Bot webhook to organize beats",
+  );
   assert.equal(aiStatusText({ online: true, health: null }), "Offline — using on-device engine");
+});
+
+test("prep AI defaults to Grok Bot and can switch to direct xAI when the key is configured", () => {
+  assert.equal(resolvePrepAiMode({ stored: "", health: { aiConfigured: false } }), "bot");
+  assert.equal(resolvePrepAiMode({ stored: "bot", health: { aiConfigured: true } }), "bot");
+  assert.equal(resolvePrepAiMode({ stored: "xai", health: { aiConfigured: true } }), "xai");
+  assert.equal(resolvePrepAiMode({ stored: "xai", health: { aiConfigured: false } }), "bot");
+});
+
+test("Grok Bot prep submits a job and polls until markdown is ready", async () => {
+  const calls = [];
+  const started = await startPrepJob(
+    { goal: "Outage", documents: [{ name: "n.txt", text: "112 MVA" }] },
+    {
+      passcode: "talk-pass",
+      fetchImpl: async (url, options) => {
+        calls.push({ url, method: options.method, body: options.body });
+        return new Response(JSON.stringify({ ok: true, jobId: "job-1", readToken: "read-1", status: "processing" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+    },
+  );
+  assert.equal(started.jobId, "job-1");
+  assert.equal(calls[0].url, "./api/prep-jobs");
+
+  let polls = 0;
+  const done = await pollPrepJob("job-1", "read-1", {
+    intervalMs: 1,
+    fetchImpl: async (url) => {
+      polls += 1;
+      assert.match(String(url), /id=job-1/);
+      assert.match(String(url), /token=read-1/);
+      const body =
+        polls === 1
+          ? { ok: true, jobId: "job-1", status: "processing" }
+          : { ok: true, jobId: "job-1", status: "done", title: "Beats", markdown: "## Peak\n- 112 MVA" };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+    },
+  });
+  assert.equal(done.markdown.includes("112 MVA"), true);
+  assert.equal(polls, 2);
 });
 
 test("live AI assist waits for new transcript and throttles requests", () => {
@@ -97,7 +153,7 @@ test("health fetch failure is treated as the on-device fallback", async () => {
 
 test("the service worker never caches API routes", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v14"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v15"/);
   assert.match(sw, /\/api\//);
   assert.match(sw, /lib\/ai\.js/);
 });

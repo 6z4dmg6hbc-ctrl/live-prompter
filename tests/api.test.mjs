@@ -21,25 +21,56 @@ async function read(response) {
   return { status: response.status, body: await response.json() };
 }
 
-test("health reports whether AI and the passcode are configured", async () => {
-  const previousKey = process.env.XAI_API_KEY;
-  const previousPass = process.env.APP_PASSCODE;
+function invoke(route, req) {
+  assert.equal(typeof route.fetch, "function");
+  return route.fetch(req);
+}
+
+test("api routes export Vercel Web Fetch handlers", async () => {
+  for (const route of [health, fetchPage, prep, clues]) {
+    assert.equal(typeof route.fetch, "function");
+    assert.equal(typeof route, "object");
+  }
+});
+
+test("health reports whether AI, Grok Bot prep, blob storage, and the passcode are configured", async () => {
+  const previous = {
+    XAI_API_KEY: process.env.XAI_API_KEY,
+    APP_PASSCODE: process.env.APP_PASSCODE,
+    PROMPTER_WEBHOOK_URL: process.env.PROMPTER_WEBHOOK_URL,
+    PROMPTER_WEBHOOK_KEY: process.env.PROMPTER_WEBHOOK_KEY,
+    BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
+  };
   delete process.env.XAI_API_KEY;
   delete process.env.APP_PASSCODE;
-  const bare = await read(await health(request("http://local/api/health")));
+  delete process.env.PROMPTER_WEBHOOK_URL;
+  delete process.env.PROMPTER_WEBHOOK_KEY;
+  delete process.env.BLOB_READ_WRITE_TOKEN;
+  const bare = await read(await invoke(health, request("http://local/api/health")));
   assert.equal(bare.status, 200);
-  assert.deepEqual(bare.body, { ok: true, aiConfigured: false, passcodeRequired: false });
+  assert.deepEqual(bare.body, {
+    ok: true,
+    aiConfigured: false,
+    botPrepConfigured: false,
+    blobConfigured: false,
+    passcodeRequired: false,
+  });
 
   process.env.XAI_API_KEY = "test-key-not-real";
   process.env.APP_PASSCODE = "talk-pass";
+  process.env.PROMPTER_WEBHOOK_URL = "https://hooks.example/prep";
+  process.env.PROMPTER_WEBHOOK_KEY = "webhook-secret";
+  process.env.BLOB_READ_WRITE_TOKEN = "blob-token-not-real";
   const ready = await read(await handleHealth(request("http://local/api/health")));
   assert.equal(ready.body.aiConfigured, true);
+  assert.equal(ready.body.botPrepConfigured, true);
+  assert.equal(ready.body.blobConfigured, true);
   assert.equal(ready.body.passcodeRequired, true);
 
-  if (previousKey === undefined) delete process.env.XAI_API_KEY;
-  else process.env.XAI_API_KEY = previousKey;
-  if (previousPass === undefined) delete process.env.APP_PASSCODE;
-  else process.env.APP_PASSCODE = previousPass;
+  for (const [key, value] of Object.entries(previous)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 });
 
 test("SSRF checks block local, private, and metadata addresses", async () => {
@@ -92,7 +123,7 @@ test("fetch-page extracts title and text, enforces passcode, and blocks unsafe U
   assert.doesNotMatch(fetched.body.text, /secret/);
   assert.equal(fetched.body.url, "https://example.com/harbor");
 
-  const js = await read(await fetchPage(request("http://local/api/fetch-page", { method: "POST", body: { url: "javascript:alert(1)" } })));
+  const js = await read(await invoke(fetchPage, request("http://local/api/fetch-page", { method: "POST", body: { url: "javascript:alert(1)" } })));
   assert.equal(js.status, 400);
 });
 
@@ -158,7 +189,8 @@ test("prep and clues require a key, honor the passcode, and parse mocked Grok JS
   assert.match(clueResult.body.nudge, /outage window/);
 
   const failed = await read(
-    await prep(
+    await invoke(
+      prep,
       request("http://local/api/ai/prep", {
         method: "POST",
         body: { documents: [{ name: "n", text: "hello" }] },

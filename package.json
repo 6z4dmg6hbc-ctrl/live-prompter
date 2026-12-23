@@ -9,6 +9,9 @@
     "icons": "python3 scripts/generate_icons.py",
     "samples": "python3 scripts/make-samples.py"
   },
+  "dependencies": {
+    "@vercel/blob": "^3.0.0"
+  },
   "devDependencies": {
     "@napi-rs/canvas": "^0.1.65",
     "fake-indexeddb": "^6.2.2",
