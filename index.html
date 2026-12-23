@@ -46,7 +46,7 @@
         <section class="setup-group" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Settings</h2>
           <p class="hint">Pull the latest Live Prompter and reload. Saved sets, notes, and settings stay on this device.</p>
-          <p id="app-version" class="app-version">v18</p>
+          <p id="app-version" class="app-version">v19</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="update-app">Update app</button>
             <button type="button" class="secondary" id="settings-speech">Listening &amp; speech</button>
@@ -102,8 +102,13 @@
             </div>
             <div id="ordered-include-wrap" class="include-sets" hidden>
               <p class="eyebrow">Also include</p>
-              <p class="hint">The source set is where new documents go. Check other sets to walk them together.</p>
-              <div id="ordered-include-sets"></div>
+              <p class="hint">Check other sets to walk them with the source set.</p>
+              <details id="ordered-include-dropdown" class="multi-select-dropdown">
+                <summary>
+                  <span id="ordered-include-summary">None</span>
+                </summary>
+                <div id="ordered-include-sets" class="multi-select-panel"></div>
+              </details>
             </div>
             <div class="source-row">
               <label class="file-picker">
@@ -180,8 +185,13 @@
             </div>
             <div id="clues-include-wrap" class="include-sets" hidden>
               <p class="eyebrow">Also include</p>
-              <p class="hint">The Clues set is where new Clues documents go. Check other Clues sets to search them together.</p>
-              <div id="clues-include-sets"></div>
+              <p class="hint">Check other Clues sets to search them together.</p>
+              <details id="clues-include-dropdown" class="multi-select-dropdown">
+                <summary>
+                  <span id="clues-include-summary">None</span>
+                </summary>
+                <div id="clues-include-sets" class="multi-select-panel"></div>
+              </details>
             </div>
             <div class="source-row">
               <label class="file-picker">

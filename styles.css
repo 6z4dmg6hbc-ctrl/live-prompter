@@ -348,6 +348,64 @@ button { cursor: pointer; }
 .include-sets .eyebrow { margin: 0 0 6px; }
 .include-sets .hint { margin: 0 0 8px; }
 
+.multi-select-dropdown {
+  position: relative;
+}
+
+.multi-select-dropdown summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.multi-select-dropdown summary::-webkit-details-marker {
+  display: none;
+}
+
+.multi-select-dropdown summary::after {
+  content: "";
+  width: 0.5em;
+  height: 0.5em;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg) translateY(-1px);
+  flex: 0 0 auto;
+}
+
+.multi-select-dropdown[open] summary::after {
+  transform: rotate(-135deg) translateY(-1px);
+}
+
+.multi-select-dropdown summary span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.multi-select-panel {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.include-sets .clue-toggle {
+  margin: 0;
+  min-height: 44px;
+}
+
 .card-form, .field {
   display: flex;
   flex-direction: column;

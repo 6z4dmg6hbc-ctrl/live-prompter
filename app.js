@@ -19,7 +19,7 @@ import {
 import { backupFilename, buildLibraryBackup, parseLibraryBackup, restoreLibraryBackup } from "./lib/backup.js";
 import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
 import { createSet, deleteSet, listFiles, listSets, openDb, saveSession, setLane } from "./lib/db.js";
-import { clueSourceChunks, includedSetIds, ingestBytes, loadSetsMaterial, removeStoredFile } from "./lib/library.js";
+import { clueSourceChunks, includedSetIds, includeSelectionLabel, ingestBytes, loadSetsMaterial, removeStoredFile } from "./lib/library.js";
 import { isOffline, offlineListenNotice } from "./lib/offline.js";
 import { buildIndex, clueResults, search } from "./lib/retrieve.js";
 import {
@@ -853,12 +853,31 @@ function persistIncludedIds(key, ids) {
   localStorage.setItem(key, JSON.stringify(ids || []));
 }
 
+function includeDropdownIds(wrapId) {
+  const prefix = wrapId.replace(/-include-wrap$/, "");
+  return {
+    dropdownId: `${prefix}-include-dropdown`,
+    summaryId: `${prefix}-include-summary`,
+  };
+}
+
+function closeIncludeDropdowns(except) {
+  for (const details of document.querySelectorAll(".multi-select-dropdown")) {
+    if (details !== except) details.open = false;
+  }
+}
+
 function renderIncludeSets(wrapId, listId, sets, primaryId, extras, onToggle) {
   const wrap = $(wrapId);
   const list = $(listId);
   if (!wrap || !list) return;
+  const { dropdownId, summaryId } = includeDropdownIds(wrapId);
+  const details = $(dropdownId);
+  const summary = $(summaryId);
   const others = (sets || []).filter((set) => set.id !== primaryId);
+  const keepOpen = Boolean(details?.open) && others.length > 0;
   wrap.hidden = others.length === 0;
+  if (summary) summary.textContent = includeSelectionLabel(sets, extras, primaryId);
   list.replaceChildren();
   const selected = new Set(extras || []);
   for (const set of others) {
@@ -874,6 +893,7 @@ function renderIncludeSets(wrapId, listId, sets, primaryId, extras, onToggle) {
     label.append(input, name);
     list.append(label);
   }
+  if (details) details.open = keepOpen;
 }
 
 function materialSummary(primaryFiles, combinedFiles, sets, ids, primaryId, emptyLabel) {
@@ -1861,6 +1881,15 @@ $("bot-webhook-url")?.addEventListener("change", saveWebhookUrlField);
 $("bot-webhook-key")?.addEventListener("input", saveWebhookKeyField);
 $("bot-webhook-key")?.addEventListener("change", saveWebhookKeyField);
 $("ai-passcode")?.addEventListener("change", () => savePasscode($("ai-passcode").value));
+document.addEventListener("pointerdown", (event) => {
+  const open = [...document.querySelectorAll(".multi-select-dropdown[open]")];
+  if (!open.length) return;
+  if (open.some((details) => details.contains(event.target))) return;
+  closeIncludeDropdowns();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeIncludeDropdowns();
+});
 window.addEventListener("online", () => refreshAiStatus());
 window.addEventListener("offline", () => {
   state.aiHealth = null;
