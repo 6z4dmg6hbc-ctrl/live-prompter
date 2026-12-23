@@ -39,6 +39,21 @@
 
     <div id="stage" class="stage">
       <p id="live-alert" class="live-alert" hidden></p>
+      <div id="settings-panel" class="settings-panel" hidden>
+        <div class="setup-toolbar settings-toolbar">
+          <button type="button" class="secondary" id="close-settings">Close</button>
+        </div>
+        <section class="setup-group" aria-labelledby="settings-heading">
+          <h2 id="settings-heading">Settings</h2>
+          <p class="hint">Pull the latest Live Prompter and reload. Saved sets, notes, and settings stay on this device.</p>
+          <p id="app-version" class="app-version">v16</p>
+          <div class="source-row settings-actions">
+            <button type="button" class="secondary" id="update-app">Update app</button>
+            <button type="button" class="secondary" id="settings-speech">Listening &amp; speech</button>
+          </div>
+          <p id="update-status" class="status" role="status"></p>
+        </section>
+      </div>
       <div id="setup-panel" class="setup-panel">
         <div class="setup-toolbar">
           <button type="button" class="secondary" id="close-setup">Back to prompts</button>

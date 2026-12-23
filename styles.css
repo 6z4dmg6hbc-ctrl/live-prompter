@@ -155,6 +155,39 @@ button { cursor: pointer; }
 
 .setup-panel { padding-bottom: 8px; }
 
+.settings-panel { display: none; }
+
+.settings-toolbar,
+.app.settings-open .settings-toolbar { display: block; padding: 0 16px 8px; }
+
+.app-version {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.app.settings-open #settings-panel {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  background: var(--bg);
+  padding-top: 8px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+}
+
+#settings-panel .hint,
+#settings-panel .status,
+#settings-panel .app-version {
+  margin-left: 0;
+  margin-right: 0;
+}
+
 .setup-toolbar { display: none; padding: 0 16px 8px; }
 
 .setup-group {
@@ -1105,6 +1138,19 @@ textarea.is-expanded { resize: none; }
   .listen { flex: 0 0 auto; width: auto; }
   #open-prompts { flex: 1 1 260px; }
   .controls { flex-wrap: wrap; }
+}
+
+.app.settings-open #install-hint,
+.app.settings-open #setup-panel,
+.app.settings-open .panes,
+.app.settings-open .transcript,
+.app.settings-open .controls,
+.app.settings-open #status,
+.app.is-live.settings-open #setup-panel,
+.app.is-live.settings-open .panes,
+.app.is-live.settings-open .transcript,
+.app.is-live.settings-open .controls {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

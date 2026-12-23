@@ -35,6 +35,7 @@ import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.
 import { CLUE_TUNING_DEFAULTS, clueRefreshDelay, clueTuning, loadSettings, saveSettings } from "./lib/settings.js";
 import { slidesFilename, slidesToHtml } from "./lib/slides.js";
 import { createListener } from "./lib/speech.js";
+import { APP_VERSION, updateApp } from "./lib/update.js";
 import { fetchWebpage } from "./lib/webpage.js";
 
 const $ = (id) => document.getElementById(id);
@@ -59,6 +60,7 @@ const state = {
   statusText: "",
   live: false,
   setupOpen: false,
+  settingsOpen: false,
   mode: "idle",
   steps: [],
   stepIndex: 0,
@@ -168,7 +170,10 @@ function renderChrome() {
   const listeningOff = Boolean(state.live && !state.listening);
   app.classList.toggle("is-live", Boolean(state.live));
   app.classList.toggle("setup-open", Boolean(state.live && state.setupOpen));
+  app.classList.toggle("settings-open", Boolean(state.settingsOpen));
   app.classList.toggle("prompts-quiet", listeningOff);
+  const settingsPanel = $("settings-panel");
+  if (settingsPanel) settingsPanel.hidden = !state.settingsOpen;
   const button = $("listen");
   const listening = state.listening;
   button.setAttribute("aria-pressed", String(listening));
@@ -1459,20 +1464,66 @@ function settingsScroller() {
 }
 
 function openSpeechSettings() {
+  state.settingsOpen = false;
   applySettingsToForm();
   setSectionCollapsed("speech", false);
   if (state.live) {
     state.setupOpen = true;
-    renderChrome();
   }
+  renderChrome();
   const scroller = settingsScroller();
   const target = $("speech-settings");
   const top = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
   scroller.scrollTop = Math.max(0, top - 8);
 }
 
+function openSettingsPanel() {
+  state.settingsOpen = true;
+  $("app-version").textContent = APP_VERSION;
+  $("update-status").textContent = "";
+  renderChrome();
+}
+
+function closeSettingsPanel() {
+  state.settingsOpen = false;
+  renderChrome();
+}
+
+async function runAppUpdate() {
+  const button = $("update-app");
+  const status = $("update-status");
+  button.disabled = true;
+  status.textContent = "Updating…";
+  try {
+    const result = await updateApp({
+      navigator,
+      caches: globalThis.caches,
+      reload: () => window.location.reload(),
+    });
+    if (!result.ok) {
+      status.textContent = result.message;
+      button.disabled = false;
+    }
+  } catch (error) {
+    status.textContent = error.message || "Live Prompter couldn't update. Try again when you're online.";
+    button.disabled = false;
+  }
+}
+
 $("open-settings").addEventListener("click", () => {
+  openSettingsPanel();
+});
+
+$("close-settings").addEventListener("click", () => {
+  closeSettingsPanel();
+});
+
+$("settings-speech").addEventListener("click", () => {
   openSpeechSettings();
+});
+
+$("update-app").addEventListener("click", () => {
+  runAppUpdate();
 });
 
 for (const id of ["stt-base-url", "stt-key", "stt-model"]) {
@@ -1484,6 +1535,7 @@ $("speech-lang-ru").addEventListener("click", () => chooseSpeechLanguage("ru"));
 $("speech-lang-both").addEventListener("click", () => chooseSpeechLanguage("both"));
 
 $("open-setup").addEventListener("click", () => {
+  state.settingsOpen = false;
   state.setupOpen = true;
   renderChrome();
 });
@@ -1669,6 +1721,7 @@ $("ordered-seconds").addEventListener("input", () => {
 async function init() {
   loadPrep();
   applySettingsToForm();
+  $("app-version").textContent = APP_VERSION;
   if (!isStandalone() && localStorage.getItem("lp.installHint") !== "1") {
     $("install-hint").hidden = false;
   }
