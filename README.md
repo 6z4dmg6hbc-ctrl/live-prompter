@@ -36,9 +36,9 @@ Under **Listening & speech**, **Language** can be English, Russian, or English +
 4. PDF, Word, PowerPoint, Pages, Keynote, Numbers, Excel, text, Markdown, CSV, RTF, and HTML work. Pages, Keynote, and Numbers files saved on a Mac, iPhone, or iPad are read on the phone. The Files list does not grey files out. If a file has no text Live Prompter can read, it still stays in the set and says to export it as PDF or Word. An older `.doc` or `.ppt` file is one of those.
 5. Or paste a note into the box and tap **Add pasted notes**. The box grows as you paste. Tap **Expand** to make it most of the screen, then **Collapse** to shrink it. On a computer you can also drag the corner to change the height.
 6. Or paste a webpage link and tap **Add webpage**. A bare host such as `example.com/article` becomes `https://`. When the Vercel helper is available, Live Prompter asks `/api/fetch-page` to read the page, which avoids browser CORS blocks. If that helper is missing or the phone is offline, it tries a direct browser fetch. If the site still cannot be read, the app asks you to paste the text or save the page as a PDF.
-7. Name a set (for example "September outage") and tap **Add set** when the next meeting should not use this meeting's files. **Remove** drops one file. **Delete this set** drops the set.
-8. Clues starts on **Use the same material as Ordered**. If the clues should come from other files, choose **Use its own material**. That opens **Clues material**, with its own sets, uploads, paste box, and webpage link. Adding or removing a Clues document does not change the Ordered set.
-9. Under Ordered material, **AI organize into beats** can turn the active set into short speaking beats. The original documents stay in the set. Ordered and **Export complete slides** then use the new beats file as well.
+7. Name a set (for example "September outage") and tap **Add set** when the next meeting should not use this meeting's files. **Remove** drops one file. **Delete this set** drops the set. The **Source set** is where new documents go. When more than one Ordered set exists, check **Also include** to walk those sets together.
+8. Clues starts on **Use the same material as Ordered**. If the clues should come from other files, choose **Use its own material**. That opens **Clues material**, with its own sets, uploads, paste box, and webpage link. Adding or removing a Clues document does not change the Ordered set. When more than one Clues set exists, check **Also include** to search those sets together.
+9. Under Ordered material, **AI organize into beats** can turn the included Ordered sets into short speaking beats. If text is still in **Paste text or notes**, that paste is saved first. The original documents stay in the set. Ordered and **Export complete slides** then use the new beats file as well.
 
 Under **AI assistant (Grok)**, **Prep AI mode** chooses how those beats are organized:
 
@@ -77,13 +77,13 @@ The screen tries to stay awake while you are listening. iOS can still lock if Lo
 
 ## After the meeting
 
-Tap **Export notes**. iOS opens the share sheet with a Markdown file of the transcript, the Ordered points that were shown, and the Clues that were shown. If sharing files is not available, the app shares the text or downloads the file.
+Under **Session actions**, tap **Export notes**. iOS opens the share sheet with a Markdown file of the transcript, the Ordered points that were shown, and the Clues that were shown. If sharing files is not available, the app shares the text or downloads the file.
 
-Tap **Export complete slides** to save the whole Ordered deck, including points that were not shown in this session. The file is a self-contained HTML slide deck. Open it on the phone, tap or use the arrow keys to move, and use Print to save a PDF. It works offline and uses the same share sheet, with a download fallback.
+Tap **Export complete slides** to save the whole Ordered deck, including points that were not shown in this session. Combined Ordered sets export together. The file is a self-contained HTML slide deck. Open it on the phone, tap or use the arrow keys to move, and use Print to save a PDF. It works offline and uses the same share sheet, with a download fallback.
 
-Under Session actions, **Export library backup** saves every Ordered and Clues set, with the documents and library details, as a JSON file. **Import backup** loads that file, adds sets the phone does not already have, skips a document that is already in the matching set, and reports what was restored. Import does not delete unrelated sets.
+**Export library backup** saves every Ordered and Clues set, with the documents and library details, as a JSON file. **Import backup** loads that file, adds sets the phone does not already have, skips a document that is already in the matching set, and reports what was restored. Import does not delete unrelated sets.
 
-**Start a fresh session** clears the transcript and the cards. It does not delete your files.
+**Start a fresh session** stops listening, clears the transcript, cards, goal, audience, and unsaved paste boxes, and returns Ordered to the first point. Saved sets and documents stay. The status line says **Started a fresh session.**
 
 ## When the phone is offline
 

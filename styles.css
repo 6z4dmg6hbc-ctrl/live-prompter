@@ -344,6 +344,10 @@ button { cursor: pointer; }
   flex-wrap: wrap;
 }
 
+.include-sets { margin: 4px 0 10px; }
+.include-sets .eyebrow { margin: 0 0 6px; }
+.include-sets .hint { margin: 0 0 8px; }
+
 .card-form, .field {
   display: flex;
   flex-direction: column;
@@ -1013,11 +1017,7 @@ textarea.is-expanded { resize: none; }
 .app.is-live .controls {
   order: 3;
   flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas:
-    "stop export"
-    "slides slides";
+  display: flex;
   align-items: center;
 }
 
@@ -1033,17 +1033,6 @@ textarea.is-expanded { resize: none; }
 .app.is-live.prompts-quiet .transcript {
   max-height: none;
   overflow: visible;
-}
-
-.app.is-live #export {
-  grid-area: export;
-  width: auto;
-}
-
-.app.is-live #export-slides {
-  grid-area: slides;
-  width: auto;
-  justify-self: start;
 }
 
 .app.is-live #status { display: none; }

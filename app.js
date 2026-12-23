@@ -19,7 +19,7 @@ import {
 import { backupFilename, buildLibraryBackup, parseLibraryBackup, restoreLibraryBackup } from "./lib/backup.js";
 import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
 import { createSet, deleteSet, listFiles, listSets, openDb, saveSession, setLane } from "./lib/db.js";
-import { chunksForSet, clueSourceChunks, ingestBytes, removeStoredFile } from "./lib/library.js";
+import { clueSourceChunks, includedSetIds, ingestBytes, loadSetsMaterial, removeStoredFile } from "./lib/library.js";
 import { isOffline, offlineListenNotice } from "./lib/offline.js";
 import { buildIndex, clueResults, search } from "./lib/retrieve.js";
 import {
@@ -44,11 +44,15 @@ const state = {
   db: null,
   setId: null,
   cluesSetId: null,
+  includedSetIds: [],
+  includedCluesSetIds: [],
   sets: [],
   cluesSets: [],
   files: [],
+  sequenceFiles: [],
   chunks: [],
   cluesFiles: [],
+  cluesSequenceFiles: [],
   cluesChunks: [],
   finalText: "",
   interim: "",
@@ -480,6 +484,9 @@ async function refreshAiStatus() {
 
 async function organizeOrderedWithAi() {
   const status = $("ai-prep-status");
+  if ($("paste")?.value.trim()) {
+    await addPaste(state.setId, state.files, "paste");
+  }
   const documents = documentsFromChunks(state.chunks);
   if (!documents.length) {
     if (status) status.textContent = "Add Ordered material first.";
@@ -655,7 +662,7 @@ function armOrderedClock() {
 }
 
 function syncSteps() {
-  const steps = buildSequence(state.chunks, state.files);
+  const steps = buildSequence(state.chunks, state.sequenceFiles.length ? state.sequenceFiles : state.files);
   const same = steps.length === state.steps.length && steps.every((step, index) => step.id === state.steps[index]?.id);
   state.steps = steps;
   if (!same) {
@@ -833,33 +840,128 @@ function fillSetSelect(select, sets, activeId) {
   }
 }
 
+function readIncludedIds(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string" && id) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistIncludedIds(key, ids) {
+  localStorage.setItem(key, JSON.stringify(ids || []));
+}
+
+function renderIncludeSets(wrapId, listId, sets, primaryId, extras, onToggle) {
+  const wrap = $(wrapId);
+  const list = $(listId);
+  if (!wrap || !list) return;
+  const others = (sets || []).filter((set) => set.id !== primaryId);
+  wrap.hidden = others.length === 0;
+  list.replaceChildren();
+  const selected = new Set(extras || []);
+  for (const set of others) {
+    const label = document.createElement("label");
+    label.className = "clue-toggle";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = set.id;
+    input.checked = selected.has(set.id);
+    input.addEventListener("change", () => onToggle(set.id, input.checked));
+    const name = document.createElement("span");
+    name.textContent = set.name;
+    label.append(input, name);
+    list.append(label);
+  }
+}
+
+function materialSummary(primaryFiles, combinedFiles, sets, ids, primaryId, emptyLabel) {
+  const combinedCount = combinedFiles.length;
+  if (ids.length > 1) {
+    return `${combinedCount} document${combinedCount === 1 ? "" : "s"} in ${ids.length} sets`;
+  }
+  const set = sets.find((item) => item.id === primaryId);
+  const count = primaryFiles.length;
+  return count
+    ? `${count} document${count === 1 ? "" : "s"} in ${set?.name || "this set"}`
+    : emptyLabel;
+}
+
 function renderSources() {
   fillSetSelect($("set-select"), state.sets, state.setId);
-  fillFileList($("file-list"), state.files, state.chunks);
-  const set = state.sets.find((item) => item.id === state.setId);
-  const count = state.files.length;
-  $("sources-summary").textContent = count
-    ? `${count} document${count === 1 ? "" : "s"} in ${set?.name || "this set"}`
-    : "No documents yet";
+  fillFileList($("file-list"), state.files, state.chunks.filter((chunk) => chunk.setId === state.setId));
+  const orderedIds = includedSetIds(state.setId, state.includedSetIds, state.sets.map((set) => set.id));
+  $("sources-summary").textContent = materialSummary(
+    state.files,
+    state.sequenceFiles,
+    state.sets,
+    orderedIds,
+    state.setId,
+    "No documents yet",
+  );
+  renderIncludeSets(
+    "ordered-include-wrap",
+    "ordered-include-sets",
+    state.sets,
+    state.setId,
+    state.includedSetIds,
+    async (setId, checked) => {
+      const next = new Set(state.includedSetIds);
+      if (checked) next.add(setId);
+      else next.delete(setId);
+      state.includedSetIds = [...next];
+      persistIncludedIds("lp.includedSets", state.includedSetIds);
+      if (loadSettings(localStorage).cluesMaterial !== "own") state.materialStack = [];
+      await reload();
+    },
+  );
   fillSetSelect($("clues-set-select"), state.cluesSets, state.cluesSetId);
-  fillFileList($("clues-file-list"), state.cluesFiles, state.cluesChunks);
-  const cluesSet = state.cluesSets.find((item) => item.id === state.cluesSetId);
-  const cluesCount = state.cluesFiles.length;
-  $("clues-sources-summary").textContent = cluesCount
-    ? `${cluesCount} document${cluesCount === 1 ? "" : "s"} in ${cluesSet?.name || "this set"}`
-    : "No documents yet";
+  fillFileList($("clues-file-list"), state.cluesFiles, state.cluesChunks.filter((chunk) => chunk.setId === state.cluesSetId));
+  const cluesIds = includedSetIds(state.cluesSetId, state.includedCluesSetIds, state.cluesSets.map((set) => set.id));
+  $("clues-sources-summary").textContent = materialSummary(
+    state.cluesFiles,
+    state.cluesSequenceFiles,
+    state.cluesSets,
+    cluesIds,
+    state.cluesSetId,
+    "No documents yet",
+  );
+  renderIncludeSets(
+    "clues-include-wrap",
+    "clues-include-sets",
+    state.cluesSets,
+    state.cluesSetId,
+    state.includedCluesSetIds,
+    async (setId, checked) => {
+      const next = new Set(state.includedCluesSetIds);
+      if (checked) next.add(setId);
+      else next.delete(setId);
+      state.includedCluesSetIds = [...next];
+      persistIncludedIds("lp.includedCluesSets", state.includedCluesSetIds);
+      state.materialStack = [];
+      await reload();
+    },
+  );
 }
 
 async function reload() {
   state.files = await listFiles(state.db, state.setId);
-  state.chunks = await chunksForSet(state.db, state.setId);
+  const orderedIds = includedSetIds(state.setId, state.includedSetIds, state.sets.map((set) => set.id));
+  const orderedMaterial = await loadSetsMaterial(state.db, orderedIds);
+  state.sequenceFiles = orderedMaterial.files;
+  state.chunks = orderedMaterial.chunks;
   const settings = loadSettings(localStorage);
   if (settings.cluesMaterial === "own") await ensureCluesSet();
   if (state.cluesSetId) {
     state.cluesFiles = await listFiles(state.db, state.cluesSetId);
-    state.cluesChunks = await chunksForSet(state.db, state.cluesSetId);
+    const cluesIds = includedSetIds(state.cluesSetId, state.includedCluesSetIds, state.cluesSets.map((set) => set.id));
+    const cluesMaterial = await loadSetsMaterial(state.db, cluesIds);
+    state.cluesSequenceFiles = cluesMaterial.files;
+    state.cluesChunks = cluesMaterial.chunks;
   } else {
     state.cluesFiles = [];
+    state.cluesSequenceFiles = [];
     state.cluesChunks = [];
   }
   syncSteps();
@@ -1014,6 +1116,8 @@ function libraryMetadata() {
   return {
     activeSetId: state.setId,
     activeCluesSetId: state.cluesSetId,
+    includedSetIds: state.includedSetIds,
+    includedCluesSetIds: state.includedCluesSetIds,
     cluesMaterial: loadSettings(localStorage).cluesMaterial,
     prep: readPrep(),
   };
@@ -1064,11 +1168,19 @@ async function importLibraryBackup(file) {
   } else {
     await ensureOrderedSet();
   }
+  if (Array.isArray(metadata.includedSetIds)) {
+    state.includedSetIds = metadata.includedSetIds.filter((id) => state.sets.some((set) => set.id === id && set.id !== state.setId));
+    persistIncludedIds("lp.includedSets", state.includedSetIds);
+  }
   if (loadSettings(localStorage).cluesMaterial === "own") {
     await ensureCluesSet();
     if (metadata.activeCluesSetId && state.cluesSets.some((set) => set.id === metadata.activeCluesSetId)) {
       state.cluesSetId = metadata.activeCluesSetId;
       localStorage.setItem("lp.activeCluesSet", state.cluesSetId);
+    }
+    if (Array.isArray(metadata.includedCluesSetIds)) {
+      state.includedCluesSetIds = metadata.includedCluesSetIds.filter((id) => state.cluesSets.some((set) => set.id === id && set.id !== state.cluesSetId));
+      persistIncludedIds("lp.includedCluesSets", state.includedCluesSetIds);
     }
   }
   await reload();
@@ -1076,9 +1188,12 @@ async function importLibraryBackup(file) {
 }
 
 function completeSlidesHtml() {
-  const set = state.sets.find((item) => item.id === state.setId);
+  const orderedIds = includedSetIds(state.setId, state.includedSetIds, state.sets.map((set) => set.id));
+  const names = orderedIds
+    .map((id) => state.sets.find((set) => set.id === id)?.name)
+    .filter(Boolean);
   return slidesToHtml({
-    title: set?.name || "Live Prompter",
+    title: names.length > 1 ? names.join(" + ") : (names[0] || "Live Prompter"),
     goal: readPrep().goal,
     audience: readPrep().audience,
     steps: state.steps,
@@ -1163,9 +1278,7 @@ $("open-prompts").addEventListener("click", () => {
 
 $("goal").addEventListener("input", persistPrep);
 $("audience").addEventListener("input", persistPrep);
-$("export").addEventListener("click", () => exportNotes());
 $("setup-export").addEventListener("click", () => exportNotes());
-$("export-slides").addEventListener("click", () => exportCompleteSlides());
 $("setup-export-slides").addEventListener("click", () => exportCompleteSlides());
 $("export-library").addEventListener("click", () => exportLibraryBackup());
 $("import-library").addEventListener("click", () => $("import-library-file").click());
@@ -1323,6 +1436,8 @@ async function ensureOrderedSet() {
   const saved = localStorage.getItem("lp.activeSet");
   state.setId = state.sets.some((set) => set.id === saved) ? saved : state.sets[0].id;
   localStorage.setItem("lp.activeSet", state.setId);
+  state.includedSetIds = includedSetIds(state.setId, readIncludedIds("lp.includedSets"), state.sets.map((set) => set.id)).filter((id) => id !== state.setId);
+  persistIncludedIds("lp.includedSets", state.includedSetIds);
 }
 
 async function ensureCluesSet() {
@@ -1331,6 +1446,8 @@ async function ensureCluesSet() {
   const saved = localStorage.getItem("lp.activeCluesSet");
   state.cluesSetId = state.cluesSets.some((set) => set.id === saved) ? saved : state.cluesSets[0].id;
   localStorage.setItem("lp.activeCluesSet", state.cluesSetId);
+  state.includedCluesSetIds = includedSetIds(state.cluesSetId, readIncludedIds("lp.includedCluesSets"), state.cluesSets.map((set) => set.id)).filter((id) => id !== state.cluesSetId);
+  persistIncludedIds("lp.includedCluesSets", state.includedCluesSetIds);
 }
 
 $("documents").addEventListener("change", () => {
@@ -1395,6 +1512,8 @@ $("clues-add-set").addEventListener("click", async () => {
 $("set-select").addEventListener("change", async () => {
   state.setId = $("set-select").value;
   localStorage.setItem("lp.activeSet", state.setId);
+  state.includedSetIds = state.includedSetIds.filter((id) => id !== state.setId);
+  persistIncludedIds("lp.includedSets", state.includedSetIds);
   if (loadSettings(localStorage).cluesMaterial !== "own") state.materialStack = [];
   await reload();
 });
@@ -1402,19 +1521,27 @@ $("set-select").addEventListener("change", async () => {
 $("clues-set-select").addEventListener("change", async () => {
   state.cluesSetId = $("clues-set-select").value;
   localStorage.setItem("lp.activeCluesSet", state.cluesSetId);
+  state.includedCluesSetIds = state.includedCluesSetIds.filter((id) => id !== state.cluesSetId);
+  persistIncludedIds("lp.includedCluesSets", state.includedCluesSetIds);
   state.materialStack = [];
   await reload();
 });
 
 $("delete-set").addEventListener("click", async () => {
+  const removed = state.setId;
   await deleteSet(state.db, state.setId);
+  state.includedSetIds = state.includedSetIds.filter((id) => id !== removed);
+  persistIncludedIds("lp.includedSets", state.includedSetIds);
   await ensureOrderedSet();
   if (loadSettings(localStorage).cluesMaterial !== "own") state.materialStack = [];
   await reload();
 });
 
 $("clues-delete-set").addEventListener("click", async () => {
+  const removed = state.cluesSetId;
   if (state.cluesSetId) await deleteSet(state.db, state.cluesSetId);
+  state.includedCluesSetIds = state.includedCluesSetIds.filter((id) => id !== removed);
+  persistIncludedIds("lp.includedCluesSets", state.includedCluesSetIds);
   await ensureCluesSet();
   state.materialStack = [];
   await reload();
@@ -1433,6 +1560,14 @@ $("clues-own").addEventListener("click", async () => {
   await reload();
 });
 
+function clearPasteBox(id) {
+  const textarea = $(id);
+  if (!textarea) return;
+  textarea.value = "";
+  setPasteExpanded(textarea, false);
+  growPaste(textarea);
+}
+
 $("new-session").addEventListener("click", async () => {
   if (state.listening) {
     listener.stop();
@@ -1448,14 +1583,33 @@ $("new-session").addEventListener("click", async () => {
   clearInterval(state.orderedClock);
   state.orderedClock = 0;
   state.materialStack = [];
+  state.aiClues = [];
+  state.aiNudge = "";
+  state.aiNudgeHidden = false;
   state.clueQuery = "";
   clearTimeout(state.clueTimer);
+  clearTimeout(state.saveTimer);
   state.live = false;
   state.setupOpen = false;
-  state.statusText = "";
+  state.offlineNotice = false;
+  $("goal").value = "";
+  $("audience").value = "";
+  persistPrep();
+  clearPasteBox("paste");
+  clearPasteBox("clues-paste");
+  if ($("webpage-url")) $("webpage-url").value = "";
+  if ($("clues-webpage-url")) $("clues-webpage-url").value = "";
+  if ($("webpage-status")) $("webpage-status").textContent = "";
+  if ($("clues-webpage-status")) $("clues-webpage-status").textContent = "";
+  if ($("ai-prep-status")) $("ai-prep-status").textContent = "";
   renderTranscript();
-  renderChrome();
   await reload();
+  const message = "Started a fresh session.";
+  if ($("session-status")) $("session-status").textContent = message;
+  setStatus(message);
+  renderChrome();
+  $("listen-mode").textContent = message;
+  $("session-status")?.scrollIntoView({ block: "center", inline: "nearest" });
 });
 
 function settingsScroller() {
@@ -1690,14 +1844,18 @@ $("prep-ai-xai")?.addEventListener("click", () => {
   saveSettings(localStorage, { prepAiMode: "xai" });
   renderAiStatus();
 });
-$("bot-webhook-url")?.addEventListener("change", () => {
+function saveWebhookUrlField() {
   saveWebhookSettings({ url: $("bot-webhook-url").value });
   renderAiStatus();
-});
-$("bot-webhook-key")?.addEventListener("change", () => {
+}
+function saveWebhookKeyField() {
   saveWebhookSettings({ key: $("bot-webhook-key").value });
   renderAiStatus();
-});
+}
+$("bot-webhook-url")?.addEventListener("input", saveWebhookUrlField);
+$("bot-webhook-url")?.addEventListener("change", saveWebhookUrlField);
+$("bot-webhook-key")?.addEventListener("input", saveWebhookKeyField);
+$("bot-webhook-key")?.addEventListener("change", saveWebhookKeyField);
 $("ai-passcode")?.addEventListener("change", () => savePasscode($("ai-passcode").value));
 window.addEventListener("online", () => refreshAiStatus());
 window.addEventListener("offline", () => {

@@ -38,18 +38,18 @@ function memoryStorage(initial = {}) {
   };
 }
 
-test("the current app version is v16", () => {
-  assert.equal(APP_VERSION, "v16");
+test("the current app version is v17", () => {
+  assert.equal(APP_VERSION, "v17");
   assert.equal(CACHE_PREFIX, "live-prompter-");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v16"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v17"/);
   assert.match(sw, /SKIP_WAITING/);
 });
 
 test("online update checks the service worker, activates a waiting worker, clears app caches, and reloads", async () => {
   const caches = memoryCaches({
     "live-prompter-v15": "old-shell",
-    "live-prompter-v16": "current-shell",
+    "live-prompter-v17": "current-shell",
     "other-app-cache": "keep-me",
   });
   const localStorage = memoryStorage({
@@ -106,7 +106,7 @@ test("online update checks the service worker, activates a waiting worker, clear
 
 test("offline update shows a clear message and leaves caches, storage, and the page alone", async () => {
   const caches = memoryCaches({
-    "live-prompter-v16": "current-shell",
+    "live-prompter-v17": "current-shell",
   });
   let updated = 0;
   let reloaded = 0;
@@ -136,7 +136,7 @@ test("offline update shows a clear message and leaves caches, storage, and the p
   assert.equal(result.message, OFFLINE_UPDATE_MESSAGE);
   assert.equal(updated, 0);
   assert.equal(reloaded, 0);
-  assert.deepEqual(await caches.keys(), ["live-prompter-v16"]);
+  assert.deepEqual(await caches.keys(), ["live-prompter-v17"]);
 });
 
 test("update still reloads when service worker and cache APIs are missing", async () => {
@@ -156,11 +156,11 @@ test("update still reloads when service worker and cache APIs are missing", asyn
 test("clearAppCaches deletes only Live Prompter cache names", async () => {
   const caches = memoryCaches({
     "live-prompter-v14": "older",
-    "live-prompter-v16": "current",
+    "live-prompter-v17": "current",
     "workbox-precache": "other",
   });
   const deleted = await clearAppCaches(caches);
-  assert.deepEqual(deleted.sort(), ["live-prompter-v14", "live-prompter-v16"]);
+  assert.deepEqual(deleted.sort(), ["live-prompter-v14", "live-prompter-v17"]);
   assert.deepEqual(await caches.keys(), ["workbox-precache"]);
 });
 
@@ -182,7 +182,7 @@ test("a waiting worker is activated even when registration.update is missing", a
         },
       },
     },
-    caches: memoryCaches({ "live-prompter-v16": "shell" }),
+    caches: memoryCaches({ "live-prompter-v17": "shell" }),
     reload() {
       reloaded += 1;
     },
