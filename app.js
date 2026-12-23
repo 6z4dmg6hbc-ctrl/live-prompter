@@ -1030,7 +1030,11 @@ const listener = createListener({
         setStatus("Live captions aren't available in this window. Tap Start listening again to record short clips.");
       }
     } else if (code === "not-allowed" || code === "service-not-allowed") {
-      setStatus("Speech recognition was blocked. Check that Dictation or Siri is on, or add a transcription address.");
+      setStatus("Speech recognition was blocked. Check that Microphone and Dictation are on, then tap Start listening again.");
+    } else if (code === "audio-capture") {
+      setStatus("Could not access the microphone. Wait a moment and tap Start listening again.");
+    } else if (code === "recognition-start-failed") {
+      setStatus("Could not start speech recognition. Wait a moment and tap Start listening again.");
     } else if (code === "russian-unavailable") {
       setStatus("This phone could not start Russian listening, so English + Russian is listening in English.");
     } else if (code === "offline-listening") {

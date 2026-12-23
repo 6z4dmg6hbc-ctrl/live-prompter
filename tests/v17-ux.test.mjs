@@ -53,7 +53,7 @@ async function openApp(browser) {
   return { context, page };
 }
 
-test("export buttons appear once, webhook fields save on input, and the shell is v17", () => {
+test("export buttons appear once, webhook fields save on input, and the shell is v18", () => {
   const exportNotes = [...html.matchAll(/>Export notes</g)];
   const exportSlides = [...html.matchAll(/>Export complete slides</g)];
   assert.equal(exportNotes.length, 1);
@@ -66,7 +66,7 @@ test("export buttons appear once, webhook fields save on input, and the shell is
   assert.match(html, /id="clues-include-sets"/);
   assert.match(app, /bot-webhook-url"\)\?\.addEventListener\("input"/);
   assert.match(app, /bot-webhook-key"\)\?\.addEventListener\("input"/);
-  assert.match(html, /v17/);
+  assert.match(html, /v18/);
 });
 
 test("AI organize ingests pasted Ordered notes, a fresh session resets, and sets can be combined", async () => {
