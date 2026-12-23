@@ -16,7 +16,7 @@ Use **Safari**. Chrome on the iPhone cannot add this kind of Home Screen app.
 3. Tap **Add to Home Screen**.
 4. Leave **Open as Web App** on.
 5. Tap **Add**.
-6. Open **Live Prompter** from the new Home Screen icon, not from a bookmark in Safari. When a new version is published, the icon checks for it and reloads.
+6. Open **Live Prompter** from the new Home Screen icon, not from a bookmark in Safari. When a new version is published, the icon checks for it and reloads. To pull the latest copy yourself, tap the gear, then **Update app**. That reloads the app shell and keeps saved sets, notes, and settings. If the phone is offline, Update app says so and leaves the current copy in place.
 
 The first time you open the page in a Safari tab, it shows those same steps. Close that note once the icon is on your Home Screen.
 
