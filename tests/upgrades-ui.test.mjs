@@ -70,7 +70,7 @@ test("setup offers library backup, complete slides, webpage links, and an offlin
       addClues: document.querySelector("#clues-add-webpage")?.textContent || "",
       exportLibrary: document.querySelector("#export-library")?.textContent || "",
       importLibrary: Boolean(document.querySelector("#import-library")),
-      exportSlides: document.querySelector("#export-slides")?.textContent || "",
+      exportSlides: document.querySelector("#setup-export-slides")?.textContent || "",
       setupExportSlides: document.querySelector("#setup-export-slides")?.textContent || "",
       exportNotes: document.querySelector("#setup-export")?.textContent || "",
     }));

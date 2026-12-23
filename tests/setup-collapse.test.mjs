@@ -84,7 +84,7 @@ test("Setup section collapse survives a reload and settings still scroll", async
     const scrolled = await page.evaluate(() => {
       const stage = document.querySelector("#stage");
       stage.scrollTop = stage.scrollHeight;
-      const last = document.querySelector("#export-slides").getBoundingClientRect();
+      const last = document.querySelector("#open-prompts").getBoundingClientRect();
       return {
         overflowY: getComputedStyle(stage).overflowY,
         scrollTop: stage.scrollTop,

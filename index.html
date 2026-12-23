@@ -46,7 +46,7 @@
         <section class="setup-group" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Settings</h2>
           <p class="hint">Pull the latest Live Prompter and reload. Saved sets, notes, and settings stay on this device.</p>
-          <p id="app-version" class="app-version">v16</p>
+          <p id="app-version" class="app-version">v17</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="update-app">Update app</button>
             <button type="button" class="secondary" id="settings-speech">Listening &amp; speech</button>
@@ -99,6 +99,11 @@
                 <input id="set-name" type="text" placeholder="Riverside briefing" enterkeyhint="done">
               </label>
               <button type="button" class="secondary" id="add-set">Add set</button>
+            </div>
+            <div id="ordered-include-wrap" class="include-sets" hidden>
+              <p class="eyebrow">Also include</p>
+              <p class="hint">The source set is where new documents go. Check other sets to walk them together.</p>
+              <div id="ordered-include-sets"></div>
             </div>
             <div class="source-row">
               <label class="file-picker">
@@ -172,6 +177,11 @@
                 <input id="clues-set-name" type="text" placeholder="Background notes" enterkeyhint="done">
               </label>
               <button type="button" class="secondary" id="clues-add-set">Add set</button>
+            </div>
+            <div id="clues-include-wrap" class="include-sets" hidden>
+              <p class="eyebrow">Also include</p>
+              <p class="hint">The Clues set is where new Clues documents go. Check other Clues sets to search them together.</p>
+              <div id="clues-include-sets"></div>
             </div>
             <div class="source-row">
               <label class="file-picker">
@@ -343,6 +353,7 @@
             <button type="button" class="secondary" id="setup-export">Export notes</button>
             <button type="button" class="secondary" id="setup-export-slides">Export complete slides</button>
           </div>
+          <p id="session-status" class="status" role="status"></p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="export-library">Export library backup</button>
             <button type="button" class="secondary" id="import-library">Import backup</button>
@@ -371,8 +382,6 @@
       <div class="controls">
         <button type="button" id="listen" class="listen" aria-pressed="false">Start listening</button>
         <button type="button" class="secondary" id="open-prompts">Open prompts without listening</button>
-        <button type="button" class="secondary" id="export">Export notes</button>
-        <button type="button" class="secondary" id="export-slides">Export complete slides</button>
       </div>
       <p id="status" class="status" role="status"></p>
     </div>
