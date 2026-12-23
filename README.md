@@ -26,7 +26,7 @@ If the icon opens Safari instead of its own window, remove the icon and add it a
 
 Setup is grouped as Session, Ordered, Clues, Listening & speech, and Session actions. Tap a section header to collapse or expand it. The app remembers which sections are collapsed. Scroll that screen to reach every group.
 
-Under Clues, **Fine-tune Clues** changes how spoken words pull notes. The defaults match the earlier Clues behavior. **Reset Clues tuning to defaults** puts those controls back.
+Under Clues, **Fine-tune Clues** changes how spoken words pull notes. The defaults listen back 18 words, update quickly, and give less weight to earlier speech so a new topic can rise as soon as you say it. **Fast & Focused** applies that same snappy preset. **Reset Clues tuning to defaults** puts those controls back.
 
 Under **Listening & speech**, **Language** can be English, Russian, or English + Russian. The screen stays in English. English is the default. Russian notes and Russian speech work when Russian is selected. English + Russian listens in one language at a time and switches between them. iPhone and iPad cannot listen to both languages at the same moment, so a short phrase in the language it is not listening for can be missed until listening switches. The transcript stays.
 

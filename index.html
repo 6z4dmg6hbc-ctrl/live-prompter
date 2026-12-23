@@ -238,8 +238,8 @@
             <div id="clues-tune" class="clues-tune">
               <p class="eyebrow">Fine-tune Clues</p>
               <label class="tune-field">
-                <span>Words to listen back <strong id="clues-listen-words-value">30</strong></span>
-                <input id="clues-listen-words" type="range" min="5" max="100" step="1" value="30">
+                <span>Words to listen back <strong id="clues-listen-words-value">18</strong></span>
+                <input id="clues-listen-words" type="range" min="5" max="100" step="1" value="18">
                 <span class="hint">How many of the latest spoken words count as what you just said. The same window is used for recent context.</span>
               </label>
               <label class="tune-field">
@@ -271,16 +271,17 @@
               <p class="hint">Loose accepts a shorter word match. Balanced is the current match. Strict wants more of your words in the note.</p>
               <p class="eyebrow">Update speed</p>
               <div class="advance-choice" role="radiogroup" aria-label="Update speed">
-                <button type="button" id="clues-speed-fast" role="radio" aria-checked="false">Fast</button>
-                <button type="button" id="clues-speed-normal" role="radio" aria-checked="true">Normal</button>
+                <button type="button" id="clues-speed-fast" role="radio" aria-checked="true">Fast</button>
+                <button type="button" id="clues-speed-normal" role="radio" aria-checked="false">Normal</button>
                 <button type="button" id="clues-speed-slow" role="radio" aria-checked="false">Slow</button>
               </div>
               <p class="hint">How long Clues waits after speech changes. Normal is the current delay.</p>
               <label id="clues-older-field" class="tune-field">
-                <span>Earlier speech weight <strong id="clues-older-weight-value">0.22</strong></span>
-                <input id="clues-older-weight" type="range" min="0" max="1" step="0.01" value="0.22">
+                <span>Earlier speech weight <strong id="clues-older-weight-value">0.12</strong></span>
+                <input id="clues-older-weight" type="range" min="0" max="1" step="0.01" value="0.12">
                 <span class="hint">When focus is Recent context, this is how much earlier speech still counts. The default is the current weight.</span>
               </label>
+              <button type="button" class="secondary" id="clues-tune-fast">Fast &amp; Focused</button>
               <button type="button" class="secondary" id="clues-tune-reset">Reset Clues tuning to defaults</button>
             </div>
           </div>

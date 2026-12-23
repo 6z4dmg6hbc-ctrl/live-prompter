@@ -29,7 +29,7 @@ import {
 } from "./lib/guiding.js";
 import { clueSourceChunks, includedSetIds, includeSelectionLabel, ingestBytes, loadSetsMaterial, removeStoredFile } from "./lib/library.js";
 import { isOffline, offlineListenNotice } from "./lib/offline.js";
-import { buildIndex, clueResults, search } from "./lib/retrieve.js";
+import { clueResults, createIndexCache, search } from "./lib/retrieve.js";
 import {
   advanceOrdered,
   applyManualStep,
@@ -40,7 +40,7 @@ import {
   tickOrderedTimer,
 } from "./lib/sequence.js";
 import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.js";
-import { CLUE_TUNING_DEFAULTS, clueRefreshDelay, clueTuning, loadSettings, saveSettings } from "./lib/settings.js";
+import { CLUE_FAST_FOCUSED, CLUE_TUNING_DEFAULTS, clueRefreshDelay, clueTuning, loadSettings, saveSettings } from "./lib/settings.js";
 import { slidesFilename, slidesToHtml } from "./lib/slides.js";
 import { createListener } from "./lib/speech.js";
 import { APP_VERSION, updateApp } from "./lib/update.js";
@@ -359,6 +359,12 @@ function clueSignature(cards) {
   return (cards || []).map((card) => `${card.id || cardId(card)}:${(card.matches || []).join(",")}`).join("|");
 }
 
+const clueIndexCache = createIndexCache();
+
+function clueIndexFor(chunks, settings) {
+  return clueIndexCache.get(chunks, { relatedForms: settings.cluesRelatedForms !== false });
+}
+
 function applyClueResults() {
   const settings = loadSettings(localStorage);
   const chunks = clueSourceChunks({
@@ -369,7 +375,7 @@ function applyClueResults() {
   const typed = state.clueQuery.trim();
   if (state.live && !state.listening && !typed) return;
   const incoming = clueResults({
-    index: buildIndex(chunks),
+    index: clueIndexFor(chunks, settings),
     transcript: transcriptNow(),
     query: state.clueQuery,
     autoSearch: settings.cluesAutoSearch !== false,
@@ -409,7 +415,7 @@ async function runLiveAi(transcript) {
     orderedChunks: state.chunks,
     ownChunks: state.cluesChunks,
   });
-  const ranked = search(buildIndex(chunks), transcript, 10, clueTuning(settings)).map((item) => item.chunk);
+  const ranked = search(clueIndexFor(chunks, settings), transcript, 10, clueTuning(settings)).map((item) => item.chunk);
   const pool = ranked.length ? ranked : chunks;
   try {
     const result = await postApi(
@@ -2064,6 +2070,11 @@ window.addEventListener("online", () => refreshAiStatus());
 window.addEventListener("offline", () => {
   state.aiHealth = null;
   renderAiStatus();
+});
+
+$("clues-tune-fast")?.addEventListener("click", () => {
+  saveSettings(localStorage, { ...CLUE_FAST_FOCUSED });
+  applyClueTuningLive();
 });
 
 $("clues-tune-reset").addEventListener("click", () => {

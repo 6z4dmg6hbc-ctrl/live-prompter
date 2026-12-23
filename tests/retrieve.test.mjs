@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { expandNumberWords } from "../lib/numbers.js";
-import { buildIndex, clueResults, materialForTranscript, search, stem, tokens } from "../lib/retrieve.js";
+import { buildIndex, clueResults, createIndexCache, materialForTranscript, search, stem, tokens } from "../lib/retrieve.js";
 
 test("spoken numbers become digits the notes can match", () => {
   assert.match(expandNumberWords("one hundred twelve MVA"), /\b112\b/);
@@ -121,7 +121,7 @@ test("a new spoken topic outranks an earlier one", () => {
     },
   ]);
   const earlier = Array.from({ length: 8 }, () => "The downtown fence paint code is purple and the crew already left.").join(" ");
-  const latest = "Now the Riverside tie reached 112 MVA last July. The neighborhood load on that tie is the point for this part of the briefing, and the summer peak is what we came to discuss.";
+  const latest = "The neighborhood load is the point for this part of the briefing. Now the Riverside tie reached 112 MVA last July.";
   const cards = materialForTranscript({
     index,
     transcript: `${earlier} ${latest}`,
@@ -201,6 +201,120 @@ test("with auto-search off, speech leaves the cards already on screen", () => {
     previous,
   });
   assert.equal(manual[0].fileName, "loading-notes.txt");
+});
+
+test("the latest spoken clause outranks earlier words in the same listen window", () => {
+  const index = buildIndex([
+    { fileName: "paint.txt", locator: "text", text: "The paint code for the downtown fence is purple.", isOutline: false },
+    { fileName: "loading-notes.txt", locator: "text", text: "The Riverside tie reached 112 MVA last July.", isOutline: false },
+  ]);
+  const earlier = "The downtown fence paint code is purple and the crew already left the yard this morning.";
+  const latest = "Now the Riverside tie reached 112 MVA.";
+  const cards = materialForTranscript({
+    index,
+    transcript: `${earlier} ${latest}`,
+    prep: {},
+    focus: "said",
+    tuning: { listenWords: 18, minWords: 2, clueCount: 4, relatedForms: true, olderWeight: 0.12 },
+  });
+  assert.equal(cards[0].fileName, "loading-notes.txt");
+});
+
+test("one-edit dictation slips still match longer names and terms", () => {
+  const index = buildIndex([
+    { fileName: "campus.txt", locator: "text", text: "Sproul Hall hosts the evening lecture.", isOutline: false },
+    { fileName: "ideas.txt", locator: "text", text: "Christian ontology says all things were made to glorify God.", isOutline: false },
+    { fileName: "paint.txt", locator: "text", text: "The paint code for the downtown fence is purple.", isOutline: false },
+  ]);
+  assert.equal(search(index, "Sprowl Hall lecture", 1)[0].chunk.fileName, "campus.txt");
+  assert.equal(search(index, "Christian antology glorify", 1)[0].chunk.fileName, "ideas.txt");
+  assert.equal(search(index, "harbor crane inspection", 3).some((hit) => hit.chunk.fileName === "campus.txt"), false);
+  assert.equal(search(index, "Christian antology", 1, { strictness: "strict" }).length, 0);
+});
+
+test("uncovered talking points outrank already covered notes and bare citations", () => {
+  const index = buildIndex([
+    {
+      fileName: "talk-outline.md",
+      locator: "Spare transformer",
+      text: "The spare transformer lead time is 16 months.",
+      isOutline: true,
+    },
+    {
+      fileName: "talk-outline.md",
+      locator: "NERC reminder",
+      text: "Mention the NERC reliability standard for the planned outage.",
+      isOutline: true,
+    },
+    {
+      fileName: "sources.txt",
+      locator: "References",
+      text: "Smith et al. 2019. doi:10.1000/nerc. https://example.com/nerc",
+      isOutline: false,
+    },
+  ]);
+  const cards = materialForTranscript({
+    index,
+    transcript: "The spare transformer lead time is 16 months. Now mention the NERC reliability standard for the planned outage.",
+    prep: {},
+    focus: "said",
+  });
+  assert.equal(cards[0].fileName, "talk-outline.md");
+  assert.match(cards[0].text, /NERC/);
+  assert.equal(cards.some((card) => /doi:10.1000\/nerc/.test(card.text) && card === cards[0]), false);
+});
+
+test("nearly tied live clues stay stable until a stronger match arrives", () => {
+  const index = buildIndex([
+    { fileName: "alpha.txt", locator: "text", text: "The Riverside tie reached the summer peak.", isOutline: false },
+    { fileName: "beta.txt", locator: "text", text: "The Riverside tie reached the summer load.", isOutline: false },
+    { fileName: "paint.txt", locator: "text", text: "The paint code for the downtown fence is purple.", isOutline: false },
+  ]);
+  const first = materialForTranscript({
+    index,
+    transcript: "The Riverside tie reached the summer",
+    prep: {},
+    focus: "said",
+  });
+  const held = clueResults({
+    index,
+    transcript: "The Riverside tie reached the summer",
+    query: "",
+    autoSearch: true,
+    previous: first,
+  });
+  assert.equal(held[0].fileName, first[0].fileName);
+  const pivoted = clueResults({
+    index,
+    transcript: "The downtown fence paint code is purple.",
+    query: "",
+    autoSearch: true,
+    previous: held,
+  });
+  assert.equal(pivoted[0].fileName, "paint.txt");
+});
+
+test("a cached BM25 index is reused for later speech updates", () => {
+  const chunks = [
+    { fileName: "loading-notes.txt", locator: "paragraph 1", text: "Last July the Riverside tie reached 112 MVA.", isOutline: false },
+    { fileName: "paint.txt", locator: "text", text: "The paint code for the downtown fence is purple.", isOutline: false },
+  ];
+  const cache = createIndexCache();
+  const first = cache.get(chunks, { relatedForms: true });
+  const second = cache.get(chunks, { relatedForms: true });
+  assert.equal(first, second);
+  assert.equal(cache.builds, 1);
+  const started = performance.now();
+  for (let i = 0; i < 40; i += 1) {
+    materialForTranscript({
+      index: cache.get(chunks, { relatedForms: true }),
+      transcript: "Last July the Riverside tie reached 112 MVA.",
+      prep: {},
+    });
+  }
+  assert.ok(performance.now() - started < 80);
+  cache.get(chunks, { relatedForms: false });
+  assert.equal(cache.builds, 2);
 });
 
 test("before he speaks, uncovered outline points are the material", () => {

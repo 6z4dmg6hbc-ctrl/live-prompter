@@ -8,14 +8,14 @@ const defaults = clueTuning(CLUE_TUNING_DEFAULTS);
 test("Clues tuning defaults match the previous search behavior", () => {
   const storage = memoryStorage();
   const settings = loadSettings(storage);
-  assert.equal(settings.cluesListenWords, 30);
+  assert.equal(settings.cluesListenWords, 18);
   assert.equal(settings.cluesMinWords, 2);
   assert.equal(settings.cluesCount, 4);
   assert.equal(settings.cluesRelatedForms, true);
   assert.equal(settings.cluesExactPhrases, true);
   assert.equal(settings.cluesStrictness, "balanced");
-  assert.equal(settings.cluesUpdateSpeed, "normal");
-  assert.equal(settings.cluesOlderWeight, 0.22);
+  assert.equal(settings.cluesUpdateSpeed, "fast");
+  assert.equal(settings.cluesOlderWeight, 0.12);
   assert.deepEqual(settings.setupCollapsed, {
     session: false,
     ordered: false,
@@ -24,6 +24,8 @@ test("Clues tuning defaults match the previous search behavior", () => {
     ai: false,
     actions: false,
   });
+  assert.equal(clueRefreshDelay("fast"), 80);
+  assert.equal(clueRefreshDelay("fast", { final: true }), 0);
   assert.equal(clueRefreshDelay("normal"), 280);
   assert.equal(clueRefreshDelay("normal", { final: true }), 0);
 

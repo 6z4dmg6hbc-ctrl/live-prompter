@@ -142,6 +142,7 @@ test("service worker precaches the shell and never caches API calls", () => {
   assert.match(html, /class="setup-toggle"/);
   assert.match(html, /id="clues-tune"/);
   assert.match(html, /Reset Clues tuning to defaults/);
+  assert.match(html, /Fast &amp; Focused|Fast & Focused/);
   assert.match(html, /id="clues-listen-words"/);
   assert.match(app, /setSectionCollapsed/);
   assert.match(html, /id="open-prompts"/);
