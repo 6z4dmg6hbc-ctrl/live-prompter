@@ -47,6 +47,13 @@ import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.
 import { CLUE_FAST_FOCUSED, CLUE_TUNING_DEFAULTS, clueRefreshDelay, clueTuning, loadSettings, saveSettings } from "./lib/settings.js";
 import { slidesFilename, slidesToHtml } from "./lib/slides.js";
 import { createListener } from "./lib/speech.js";
+import {
+  SYNC_DEBOUNCE_MS,
+  applySyncedPreferences,
+  formatSyncStatus,
+  markLibraryDirty,
+  runLibrarySync,
+} from "./lib/sync.js";
 import { APP_VERSION, updateApp } from "./lib/update.js";
 import { fetchWebpage } from "./lib/webpage.js";
 
@@ -122,6 +129,10 @@ const state = {
   aiNudgeHidden: false,
   aiClues: [],
   askedQuestions: new Set(),
+  syncTimer: 0,
+  syncing: false,
+  syncStatus: "",
+  lastSyncedAt: "",
 };
 
 function readPins() {
@@ -139,6 +150,7 @@ function readPrep() {
 
 function persistPrep() {
   localStorage.setItem("lp.prep", JSON.stringify(readPrep()));
+  noteLibraryChanged();
 }
 
 function loadPrep() {
@@ -606,6 +618,7 @@ async function organizeOrderedWithAi() {
     await ingestBytes(state.db, state.setId, "AI organized beats.md", new TextEncoder().encode(markdown));
     const nextQuestions = normalizeGuidingQuestions(guidingQuestions);
     if (includeGuidingQuestions && nextQuestions.length) await saveGuidingQuestions(nextQuestions);
+    noteLibraryChanged();
     await reload();
     if (status) {
       status.textContent = includeGuidingQuestions && !nextQuestions.length
@@ -916,6 +929,7 @@ async function saveGuidingQuestions(questions) {
   const record = { ...set, guidingQuestions: normalizeGuidingQuestions(questions) };
   await putSet(state.db, record);
   await refreshSetLists();
+  noteLibraryChanged();
 }
 
 function askedKey(index, question) {
@@ -1059,6 +1073,7 @@ function fillFileList(list, files, chunks) {
     remove.textContent = "Remove";
     remove.addEventListener("click", async () => {
       await removeStoredFile(state.db, file.id);
+      noteLibraryChanged();
       await reload();
     });
     row.append(info, remove);
@@ -1454,6 +1469,7 @@ async function importLibraryBackup(file) {
     }
   }
   await reload();
+  noteLibraryChanged();
   setStatus(result.message);
 }
 
@@ -1573,6 +1589,7 @@ async function addFiles(setId, files) {
       setStatus(`Couldn't read ${file.name}. ${error.message}`);
     }
   }
+  noteLibraryChanged();
   await reload();
 }
 
@@ -1614,6 +1631,7 @@ async function addWebpage(setId, field) {
     await ingestBytes(state.db, setId, page.fileName, new TextEncoder().encode(page.text), { sourceUrl: page.sourceUrl });
     $(field).value = "";
     setWebpageStatus(field, `Added ${page.fileName}.`);
+    noteLibraryChanged();
     await reload();
   } catch (error) {
     setWebpageStatus(field, error.message || staticHostApiMessage());
@@ -1630,6 +1648,7 @@ async function addPaste(setId, files, field) {
   setPasteExpanded($(field), false);
   growPaste($(field));
   setStatus(`Added ${name}.`);
+  noteLibraryChanged();
   await reload();
 }
 
@@ -1774,6 +1793,7 @@ $("add-set").addEventListener("click", async () => {
   localStorage.setItem("lp.activeSet", created.id);
   $("set-name").value = "";
   if (loadSettings(localStorage).cluesMaterial !== "own") state.materialStack = [];
+  noteLibraryChanged();
   await reload();
 });
 
@@ -1786,6 +1806,7 @@ $("clues-add-set").addEventListener("click", async () => {
   localStorage.setItem("lp.activeCluesSet", created.id);
   $("clues-set-name").value = "";
   state.materialStack = [];
+  noteLibraryChanged();
   await reload();
 });
 
@@ -1795,6 +1816,7 @@ $("set-select").addEventListener("change", async () => {
   state.includedSetIds = state.includedSetIds.filter((id) => id !== state.setId);
   persistIncludedIds("lp.includedSets", state.includedSetIds);
   if (loadSettings(localStorage).cluesMaterial !== "own") state.materialStack = [];
+  noteLibraryChanged();
   await reload();
 });
 
@@ -1814,6 +1836,7 @@ $("delete-set").addEventListener("click", async () => {
   persistIncludedIds("lp.includedSets", state.includedSetIds);
   await ensureOrderedSet();
   if (loadSettings(localStorage).cluesMaterial !== "own") state.materialStack = [];
+  noteLibraryChanged();
   await reload();
 });
 
@@ -1824,12 +1847,14 @@ $("clues-delete-set").addEventListener("click", async () => {
   persistIncludedIds("lp.includedCluesSets", state.includedCluesSetIds);
   await ensureCluesSet();
   state.materialStack = [];
+  noteLibraryChanged();
   await reload();
 });
 
 $("clues-same").addEventListener("click", async () => {
   saveSettings(localStorage, { cluesMaterial: "same" });
   state.materialStack = [];
+  noteLibraryChanged();
   await reload();
 });
 
@@ -1837,6 +1862,7 @@ $("clues-own").addEventListener("click", async () => {
   saveSettings(localStorage, { cluesMaterial: "own" });
   await ensureCluesSet();
   state.materialStack = [];
+  noteLibraryChanged();
   await reload();
 });
 
@@ -1981,11 +2007,108 @@ function saveSettingsWebhookKey() {
   renderAiStatus();
 }
 
+function renderCloudSyncStatus(text = state.syncStatus) {
+  const node = $("cloud-sync-status");
+  if (!node) return;
+  const message = text || (isStaticPagesHost(apiHostname())
+    ? formatSyncStatus({ state: "static" })
+    : navigator.onLine === false
+      ? formatSyncStatus({ state: "offline" })
+      : formatSyncStatus({ state: "synced", updatedAt: state.lastSyncedAt }));
+  node.textContent = message;
+}
+
+function noteLibraryChanged() {
+  markLibraryDirty(localStorage);
+  scheduleLibrarySync();
+}
+
+function scheduleLibrarySync({ immediate = false, force = false } = {}) {
+  clearTimeout(state.syncTimer);
+  const delay = immediate ? 0 : SYNC_DEBOUNCE_MS;
+  state.syncTimer = setTimeout(() => {
+    runCloudSync({ force }).catch(() => {});
+  }, delay);
+}
+
+async function applyPulledLibrary(result) {
+  const metadata = result.metadata || result.snapshot?.metadata || {};
+  if (metadata.prep?.goal) $("goal").value = metadata.prep.goal;
+  if (metadata.prep?.audience) $("audience").value = metadata.prep.audience;
+  localStorage.setItem("lp.prep", JSON.stringify(readPrep()));
+  if (result.preferences) applySyncedPreferences(localStorage, result.preferences);
+  if (metadata.cluesMaterial === "own" || metadata.cluesMaterial === "same") {
+    saveSettings(localStorage, { cluesMaterial: metadata.cluesMaterial });
+  }
+  await refreshSetLists();
+  await ensureOrderedSet();
+  if (metadata.activeSetId && state.sets.some((set) => set.id === metadata.activeSetId)) {
+    state.setId = metadata.activeSetId;
+    localStorage.setItem("lp.activeSet", state.setId);
+  }
+  if (Array.isArray(metadata.includedSetIds)) {
+    state.includedSetIds = metadata.includedSetIds.filter((id) => state.sets.some((set) => set.id === id && set.id !== state.setId));
+    persistIncludedIds("lp.includedSets", state.includedSetIds);
+  }
+  if (loadSettings(localStorage).cluesMaterial === "own") {
+    await ensureCluesSet();
+    if (metadata.activeCluesSetId && state.cluesSets.some((set) => set.id === metadata.activeCluesSetId)) {
+      state.cluesSetId = metadata.activeCluesSetId;
+      localStorage.setItem("lp.activeCluesSet", state.cluesSetId);
+    }
+    if (Array.isArray(metadata.includedCluesSetIds)) {
+      state.includedCluesSetIds = metadata.includedCluesSetIds.filter((id) => state.cluesSets.some((set) => set.id === id && set.id !== state.cluesSetId));
+      persistIncludedIds("lp.includedCluesSets", state.includedCluesSetIds);
+    }
+  }
+  await reload();
+}
+
+async function runCloudSync({ force = false } = {}) {
+  if (!state.db || state.syncing) return;
+  if (isStaticPagesHost(apiHostname())) {
+    state.syncStatus = formatSyncStatus({ state: "static" });
+    renderCloudSyncStatus();
+    return;
+  }
+  if (navigator.onLine === false) {
+    state.syncStatus = formatSyncStatus({ state: "offline" });
+    renderCloudSyncStatus();
+    return;
+  }
+  state.syncing = true;
+  state.syncStatus = formatSyncStatus({ state: "syncing" });
+  renderCloudSyncStatus();
+  try {
+    const result = await runLibrarySync({
+      db: state.db,
+      storage: localStorage,
+      hostname: apiHostname(),
+      online: navigator.onLine !== false,
+      passcode: readPasscode(),
+      metadata: libraryMetadata(),
+      settings: loadSettings(localStorage),
+      force,
+    });
+    if (result.pulled) await applyPulledLibrary(result);
+    if (result.updatedAt) state.lastSyncedAt = result.updatedAt;
+    state.syncStatus = result.status || formatSyncStatus({ state: result.ok ? "synced" : "unavailable", updatedAt: result.updatedAt });
+  } catch {
+    state.syncStatus = navigator.onLine === false
+      ? formatSyncStatus({ state: "offline" })
+      : formatSyncStatus({ state: "unavailable" });
+  } finally {
+    state.syncing = false;
+    renderCloudSyncStatus();
+  }
+}
+
 function openSettingsPanel() {
   state.settingsOpen = true;
   $("app-version").textContent = APP_VERSION;
   $("update-status").textContent = "";
   renderSettingsWebhook();
+  renderCloudSyncStatus();
   syncListeningState();
   renderChrome();
 }
@@ -2033,6 +2156,10 @@ $("update-app").addEventListener("click", () => {
   runAppUpdate();
 });
 
+$("sync-now")?.addEventListener("click", () => {
+  runCloudSync({ force: true });
+});
+
 for (const id of ["stt-base-url", "stt-key", "stt-model"]) {
   $(id).addEventListener("change", () => {
     collectSettings();
@@ -2071,6 +2198,7 @@ $("dismiss-hint").addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   syncListeningState();
   if (document.visibilityState === "visible" && state.listening) acquireWake();
+  if (document.visibilityState === "visible") scheduleLibrarySync({ immediate: true });
   renderChrome();
 });
 
@@ -2092,6 +2220,8 @@ window.__prompter = {
   },
   refresh: () => refresh(),
   exportLibraryBackup: () => buildLibraryBackup(state.db, libraryMetadata()),
+  syncNow: () => runCloudSync({ force: true }),
+  syncStatus: () => $("cloud-sync-status")?.textContent || state.syncStatus,
   completeSlidesHtml: () => completeSlidesHtml(),
   orderedStepTitles: () => state.steps.map((step) => step.title),
   listeningState: () => ({ app: state.listening, listener: listener.listening, mode: listener.mode }),
@@ -2263,10 +2393,15 @@ document.addEventListener("pointerdown", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeIncludeDropdowns();
 });
-window.addEventListener("online", () => refreshAiStatus());
+window.addEventListener("online", () => {
+  refreshAiStatus();
+  scheduleLibrarySync({ immediate: true });
+});
 window.addEventListener("offline", () => {
   state.aiHealth = null;
   renderAiStatus();
+  state.syncStatus = formatSyncStatus({ state: "offline" });
+  renderCloudSyncStatus();
 });
 
 $("clues-tune-fast")?.addEventListener("click", () => {
@@ -2303,7 +2438,9 @@ async function init() {
   }
   await reload();
   await refreshAiStatus();
+  renderCloudSyncStatus();
   window.__prompter.ready = true;
+  scheduleLibrarySync({ immediate: true });
 }
 
 init().catch((error) => {

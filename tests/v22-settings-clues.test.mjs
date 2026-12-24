@@ -235,8 +235,8 @@ test("the v22 shell keeps webhook secrets in localStorage and Settings markup", 
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /v22/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v22"/);
+  assert.match(html, /v23/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v23"/);
   assert.match(html, /id="settings-webhook-url"/);
   assert.match(html, /id="settings-webhook-key"/);
   assert.match(html, /id="settings-webhook-url-copy"/);
