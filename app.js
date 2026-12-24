@@ -21,12 +21,12 @@ import {
 } from "./lib/ai.js";
 import { backupFilename, buildLibraryBackup, parseLibraryBackup, restoreLibraryBackup } from "./lib/backup.js";
 import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
+import { splitMarkdownBold } from "./lib/display.js";
 import { createSet, deleteSet, listFiles, listSets, openDb, putSet, saveSession, setLane } from "./lib/db.js";
 import {
   hasGuidingQuestions,
   mergeGuidingQuestions,
   normalizeGuidingQuestions,
-  questionsForBeat,
   rankGuidingBeatsForClues,
   readGuidingPanelOpen,
   writeGuidingPanelOpen,
@@ -246,27 +246,53 @@ function renderChrome() {
   $("status").textContent = state.statusText || "";
 }
 
-function fillHighlighted(node, text, matches) {
+function highlightRanges(source, matches) {
   const words = (matches || []).filter(Boolean);
-  if (!words.length) {
-    node.textContent = text;
-    return;
-  }
+  if (!words.length) return [];
   const pattern = new RegExp(
     `(?<![\\p{L}\\p{N}])(${words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/[её]/gi, "[еёЕЁ]")).join("|")})(?![\\p{L}\\p{N}])`,
     "giu",
   );
-  const source = String(text || "");
-  let last = 0;
-  for (const match of source.matchAll(pattern)) {
-    if (match.index > last) node.append(source.slice(last, match.index));
-    const mark = document.createElement("mark");
-    mark.className = "hit";
-    mark.textContent = match[0];
-    node.append(mark);
-    last = match.index + match[0].length;
+  return [...String(source || "").matchAll(pattern)].map((match) => [match.index, match.index + match[0].length]);
+}
+
+function appendCardRuns(node, runs, ranges) {
+  let offset = 0;
+  let rangeIndex = 0;
+  for (const run of runs) {
+    const parent = run.bold ? document.createElement("strong") : node;
+    if (run.bold) node.append(parent);
+    let cursor = 0;
+    while (cursor < run.text.length) {
+      const abs = offset + cursor;
+      while (rangeIndex < ranges.length && ranges[rangeIndex][1] <= abs) rangeIndex += 1;
+      const range = ranges[rangeIndex];
+      if (!range || range[0] >= offset + run.text.length) {
+        parent.append(run.text.slice(cursor));
+        break;
+      }
+      if (range[0] > abs) {
+        const next = Math.min(run.text.length, range[0] - offset);
+        parent.append(run.text.slice(cursor, next));
+        cursor = next;
+        continue;
+      }
+      const hitEnd = Math.min(run.text.length, range[1] - offset);
+      const mark = document.createElement("mark");
+      mark.className = "hit";
+      mark.textContent = run.text.slice(cursor, hitEnd);
+      parent.append(mark);
+      cursor = hitEnd;
+    }
+    offset += run.text.length;
   }
-  if (last < source.length) node.append(source.slice(last));
+}
+
+function fillHighlighted(node, text, matches) {
+  node.replaceChildren();
+  const runs = splitMarkdownBold(text);
+  const visible = runs.map((run) => run.text).join("");
+  appendCardRuns(node, runs, highlightRanges(visible, matches));
 }
 
 function renderCard(card) {
@@ -900,99 +926,13 @@ function guidingPanelOpen() {
   return readGuidingPanelOpen(localStorage, { hasQuestions: hasGuidingQuestions(currentSetGuidingQuestions()) });
 }
 
-function renderGuidingPanel(current, index) {
-  const panel = document.createElement("aside");
-  panel.id = "guiding-qs-panel";
-  panel.className = "guiding-qs-panel";
-  panel.hidden = !guidingPanelOpen();
-  const title = document.createElement("h3");
-  title.textContent = "Guiding questions";
-  panel.append(title);
-  const questions = questionsForBeat(currentSetGuidingQuestions(), { index, heading: current?.title || "" });
-  if (!questions.length) {
-    const empty = document.createElement("p");
-    empty.className = "guiding-qs-empty pane-note";
-    empty.textContent = "No guiding questions for this beat yet. Turn on Include AI guiding questions in Setup, then tap AI organize into beats.";
-    panel.append(empty);
-    const setup = document.createElement("button");
-    setup.type = "button";
-    setup.className = "secondary";
-    setup.id = "guiding-qs-setup";
-    setup.textContent = "Open Setup";
-    setup.addEventListener("click", () => {
-      state.settingsOpen = false;
-      state.setupOpen = true;
-      renderChrome();
-    });
-    panel.append(setup);
-    if (botPrepReady({ health: state.aiHealth, webhookUrl: readWebhookUrl(), webhookKey: readWebhookKey() }) || currentPrepAiMode() === "xai") {
-      const generate = document.createElement("button");
-      generate.type = "button";
-      generate.className = "secondary";
-      generate.id = "guiding-qs-generate";
-      generate.textContent = "AI organize into beats";
-      generate.addEventListener("click", () => {
-        saveSettings(localStorage, { includeGuidingQuestions: true });
-        const toggle = $("include-guiding-questions");
-        if (toggle) toggle.checked = true;
-        organizeOrderedWithAi();
-      });
-      panel.append(generate);
-    }
-    return panel;
-  }
-  const list = document.createElement("ol");
-  for (const question of questions) {
-    const item = document.createElement("li");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "guiding-q";
-    const asked = state.askedQuestions.has(askedKey(index, question));
-    button.classList.toggle("is-asked", asked);
-    button.setAttribute("aria-pressed", String(asked));
-    button.textContent = question;
-    button.addEventListener("click", () => {
-      const key = askedKey(index, question);
-      if (state.askedQuestions.has(key)) state.askedQuestions.delete(key);
-      else state.askedQuestions.add(key);
-      renderPanes();
-    });
-    item.append(button);
-    list.append(item);
-  }
-  panel.append(list);
-  return panel;
-}
-
 function renderOrdered(pane) {
   pane.replaceChildren();
   const head = document.createElement("div");
   head.className = "ordered-head";
   const heading = document.createElement("h2");
   heading.textContent = "Ordered";
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.id = "guiding-qs-toggle";
-  toggle.className = "secondary guiding-qs-toggle";
-  const open = guidingPanelOpen();
-  toggle.textContent = open ? "Hide Qs" : "Guiding Qs";
-  const indexForBadge = state.steps.length ? clampIndex(state.stepIndex, state.steps.length) : 0;
-  const currentForBadge = state.steps[indexForBadge];
-  const badgeCount = questionsForBeat(currentSetGuidingQuestions(), {
-    index: indexForBadge,
-    heading: currentForBadge?.title || "",
-  }).length;
-  if (badgeCount) {
-    const badge = document.createElement("span");
-    badge.className = "badge";
-    badge.textContent = String(badgeCount);
-    toggle.append(badge);
-  }
-  toggle.addEventListener("click", () => {
-    writeGuidingPanelOpen(localStorage, !guidingPanelOpen());
-    renderPanes();
-  });
-  head.append(heading, toggle);
+  head.append(heading);
   pane.append(head);
   if (!state.steps.length) {
     const layout = document.createElement("div");
@@ -1003,7 +943,7 @@ function renderOrdered(pane) {
     note.className = "pane-note";
     note.textContent = "Add your notes. Ordered mode walks them from the first point to the last.";
     main.append(note);
-    layout.append(main, renderGuidingPanel(null, 0));
+    layout.append(main);
     pane.append(layout);
     return;
   }
@@ -1081,7 +1021,7 @@ function renderOrdered(pane) {
   nextButton.addEventListener("click", () => moveStep(1));
   nav.append(prev, nextButton);
   main.append(nav);
-  layout.append(main, renderGuidingPanel(current, index));
+  layout.append(main);
   pane.append(layout);
 }
 
@@ -1970,10 +1910,82 @@ function openSpeechSettings() {
   scroller.scrollTop = Math.max(0, top - 8);
 }
 
+function webhookFieldValue(id) {
+  return String($(id)?.value || "").trim();
+}
+
+function setCopyEnabled(button, value) {
+  if (!button) return;
+  button.disabled = !String(value || "").trim();
+}
+
+function renderSettingsWebhook() {
+  const url = $("settings-webhook-url");
+  const key = $("settings-webhook-key");
+  if (url) url.value = readWebhookUrl();
+  if (key) {
+    key.value = readWebhookKey();
+    if (key.type !== "text") key.type = "password";
+  }
+  const toggle = $("settings-webhook-key-toggle");
+  if (toggle) toggle.textContent = key?.type === "text" ? "Hide" : "Show";
+  setCopyEnabled($("settings-webhook-url-copy"), url?.value);
+  setCopyEnabled($("settings-webhook-key-copy"), key?.value);
+}
+
+function flashCopied(button) {
+  if (!button) return;
+  const original = button.dataset.label || "Copy";
+  button.dataset.label = original;
+  button.textContent = "Copied";
+  clearTimeout(button._copiedTimer);
+  button._copiedTimer = setTimeout(() => {
+    button.textContent = original;
+  }, 1400);
+}
+
+async function copyWebhookValue(button, value) {
+  const text = String(value || "").trim();
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = text;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.left = "-9999px";
+    document.body.append(field);
+    field.select();
+    document.execCommand("copy");
+    field.remove();
+  }
+  flashCopied(button);
+}
+
+function saveSettingsWebhookUrl() {
+  const value = $("settings-webhook-url")?.value || "";
+  saveWebhookSettings({ url: value });
+  const setup = $("bot-webhook-url");
+  if (setup) setup.value = value;
+  setCopyEnabled($("settings-webhook-url-copy"), value);
+  renderAiStatus();
+}
+
+function saveSettingsWebhookKey() {
+  const value = $("settings-webhook-key")?.value || "";
+  saveWebhookSettings({ key: value });
+  const setup = $("bot-webhook-key");
+  if (setup) setup.value = value;
+  setCopyEnabled($("settings-webhook-key-copy"), value);
+  renderAiStatus();
+}
+
 function openSettingsPanel() {
   state.settingsOpen = true;
   $("app-version").textContent = APP_VERSION;
   $("update-status").textContent = "";
+  renderSettingsWebhook();
   syncListeningState();
   renderChrome();
 }
@@ -2207,16 +2219,40 @@ $("prep-ai-xai")?.addEventListener("click", () => {
 });
 function saveWebhookUrlField() {
   saveWebhookSettings({ url: $("bot-webhook-url").value });
+  const settingsUrl = $("settings-webhook-url");
+  if (settingsUrl) settingsUrl.value = $("bot-webhook-url").value;
+  setCopyEnabled($("settings-webhook-url-copy"), $("bot-webhook-url").value);
   renderAiStatus();
 }
 function saveWebhookKeyField() {
   saveWebhookSettings({ key: $("bot-webhook-key").value });
+  const settingsKey = $("settings-webhook-key");
+  if (settingsKey) settingsKey.value = $("bot-webhook-key").value;
+  setCopyEnabled($("settings-webhook-key-copy"), $("bot-webhook-key").value);
   renderAiStatus();
 }
 $("bot-webhook-url")?.addEventListener("input", saveWebhookUrlField);
 $("bot-webhook-url")?.addEventListener("change", saveWebhookUrlField);
 $("bot-webhook-key")?.addEventListener("input", saveWebhookKeyField);
 $("bot-webhook-key")?.addEventListener("change", saveWebhookKeyField);
+$("settings-webhook-url")?.addEventListener("input", saveSettingsWebhookUrl);
+$("settings-webhook-url")?.addEventListener("change", saveSettingsWebhookUrl);
+$("settings-webhook-key")?.addEventListener("input", saveSettingsWebhookKey);
+$("settings-webhook-key")?.addEventListener("change", saveSettingsWebhookKey);
+$("settings-webhook-url-copy")?.addEventListener("click", () => {
+  copyWebhookValue($("settings-webhook-url-copy"), webhookFieldValue("settings-webhook-url") || readWebhookUrl());
+});
+$("settings-webhook-key-copy")?.addEventListener("click", () => {
+  copyWebhookValue($("settings-webhook-key-copy"), webhookFieldValue("settings-webhook-key") || readWebhookKey());
+});
+$("settings-webhook-key-toggle")?.addEventListener("click", () => {
+  const key = $("settings-webhook-key");
+  const toggle = $("settings-webhook-key-toggle");
+  if (!key || !toggle) return;
+  const show = key.type !== "text";
+  key.type = show ? "text" : "password";
+  toggle.textContent = show ? "Hide" : "Show";
+});
 $("ai-passcode")?.addEventListener("change", () => savePasscode($("ai-passcode").value));
 document.addEventListener("pointerdown", (event) => {
   const open = [...document.querySelectorAll(".multi-select-dropdown[open]")];

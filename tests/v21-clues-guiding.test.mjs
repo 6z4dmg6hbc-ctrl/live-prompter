@@ -80,12 +80,14 @@ test("Clues guiding questions stay hideable on the right and lift the live beat"
 
     const hidden = await page.evaluate(() => ({
       cluesButton: document.querySelector("#clues-guiding-qs-toggle")?.textContent || "",
-      orderedButton: document.querySelector("#guiding-qs-toggle")?.textContent || "",
+      orderedButton: document.querySelector("#pane-ordered #guiding-qs-toggle"),
+      orderedPanel: document.querySelector("#pane-ordered #guiding-qs-panel"),
       cluesPanelHidden: document.querySelector("#clues-guiding-qs-panel")?.hidden !== false,
       overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
     }));
     assert.match(hidden.cluesButton, /Guiding Qs/);
-    assert.match(hidden.orderedButton, /Guiding Qs/);
+    assert.equal(hidden.orderedButton, null);
+    assert.equal(hidden.orderedPanel, null);
     assert.equal(hidden.cluesPanelHidden, true);
     assert.equal(hidden.overflow, false);
 
@@ -113,7 +115,7 @@ test("Clues guiding questions stay hideable on the right and lift the live beat"
       const firstBeat = panel.querySelector("[data-beat-heading]");
       return {
         button: document.querySelector("#clues-guiding-qs-toggle")?.textContent || "",
-        orderedButton: document.querySelector("#guiding-qs-toggle")?.textContent || "",
+        orderedButton: document.querySelector("#pane-ordered #guiding-qs-toggle"),
         panelRight: panel.getBoundingClientRect().left >= (cards?.getBoundingClientRect().right || 0) - 4,
         overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
         text: panel.innerText,
@@ -123,7 +125,7 @@ test("Clues guiding questions stay hideable on the right and lift the live beat"
       };
     });
     assert.match(shown.button, /Hide Qs/);
-    assert.match(shown.orderedButton, /Hide Qs/);
+    assert.equal(shown.orderedButton, null);
     assert.equal(shown.panelRight, true);
     assert.equal(shown.overflow, false);
     assert.match(shown.text, /Spare transformer/);
@@ -188,13 +190,15 @@ test("AI organize on a GitHub Pages host shows the Vercel link instead of Reques
   }
 });
 
-test("the shell is v21 and Clues markup can host the guiding questions panel", () => {
+test("the shell is v22 and Clues markup can host the guiding questions panel", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /v21/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v21"/);
+  assert.match(html, /v22/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v22"/);
   assert.match(app, /clues-guiding-qs-toggle/);
   assert.match(app, /clues-guiding-qs-panel/);
   assert.match(app, /rankGuidingBeatsForClues/);
+  assert.doesNotMatch(app, /id = "guiding-qs-toggle"/);
+  assert.doesNotMatch(app, /id = "guiding-qs-panel"/);
 });

@@ -119,7 +119,7 @@ test("going back to change settings and restarting listening does not freeze", a
   }
 });
 
-test("Ordered guiding questions stay hideable on the right and follow Prev/Next", async () => {
+test("Ordered keeps full width with no Guiding Qs, and Clues still has hideable Guiding Qs", async () => {
   mkdirSync(shots, { recursive: true });
   const server = startServer();
   let browser;
@@ -143,73 +143,42 @@ test("Ordered guiding questions stay hideable on the right and follow Prev/Next"
 
     await page.click("#open-prompts");
     await page.waitForFunction(() => document.querySelector(".app").classList.contains("is-live"));
-    const hidden = await page.evaluate(() => ({
-      button: document.querySelector("#guiding-qs-toggle")?.textContent || "",
-      panelHidden: document.querySelector("#guiding-qs-panel")?.hidden !== false,
-      overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
-    }));
-    assert.match(hidden.button, /Guiding Qs/);
-    assert.equal(hidden.panelHidden, true);
-    assert.equal(hidden.overflow, false);
-
-    await page.click("#guiding-qs-toggle");
-    await page.waitForFunction(() => document.querySelector("#guiding-qs-panel")?.hidden === false);
-    const empty = await page.evaluate(() => document.querySelector("#guiding-qs-panel")?.innerText || "");
-    assert.match(empty, /Include AI guiding questions/);
-    assert.match(empty, /AI organize into beats/);
-
     await page.evaluate(() => window.__prompter.setGuidingQuestions([
       { beatIndex: 0, heading: window.__prompter.orderedStepTitles()[0], questions: ["What is the first decision?"] },
       { beatIndex: 1, heading: window.__prompter.orderedStepTitles()[1], questions: ["What comes after the opening?"] },
     ]));
-    await page.waitForFunction(() => /What is the first decision/.test(document.querySelector("#guiding-qs-panel")?.innerText || ""));
-    const shown = await page.evaluate(() => {
-      const panel = document.querySelector("#guiding-qs-panel");
-      const ordered = document.querySelector("#pane-ordered");
-      const current = document.querySelector(".step-card.current");
-      const next = document.querySelector("#step-next");
+
+    const ordered = await page.evaluate(() => {
+      const pane = document.querySelector("#pane-ordered");
+      const main = pane.querySelector(".ordered-main, .step-card.current") || pane;
+      const paneBox = pane.getBoundingClientRect();
+      const mainBox = main.getBoundingClientRect();
       return {
-        button: document.querySelector("#guiding-qs-toggle")?.textContent || "",
-        badge: document.querySelector("#guiding-qs-toggle")?.innerText || "",
-        panelRight: panel.getBoundingClientRect().left >= current.getBoundingClientRect().right - 2,
-        nextVisible: next.getBoundingClientRect().width > 0,
+        toggle: document.querySelector("#pane-ordered #guiding-qs-toggle"),
+        panel: document.querySelector("#pane-ordered #guiding-qs-panel"),
+        cluesToggle: document.querySelector("#clues-guiding-qs-toggle")?.textContent || "",
+        paneText: pane.innerText,
+        fullWidth: mainBox.width >= paneBox.width - 28,
         overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
-        text: panel.innerText,
       };
     });
-    assert.match(shown.button, /Hide Qs/);
-    assert.match(shown.badge, /1|2/);
-    assert.equal(shown.panelRight, true);
-    assert.equal(shown.nextVisible, true);
-    assert.equal(shown.overflow, false);
-    assert.match(shown.text, /What is the first decision/);
-    await page.screenshot({ path: `${shots}/ipad-landscape-guiding-qs-shown.png` });
+    assert.equal(ordered.toggle, null);
+    assert.equal(ordered.panel, null);
+    assert.doesNotMatch(ordered.paneText, /Guiding Qs|Hide Qs|What is the first decision/);
+    assert.match(ordered.cluesToggle, /Guiding Qs/);
+    assert.equal(ordered.fullWidth, true);
+    assert.equal(ordered.overflow, false);
 
-    await page.click("#step-next");
-    await page.waitForFunction(() => /What comes after the opening/.test(document.querySelector("#guiding-qs-panel")?.innerText || ""));
-    await page.click("#guiding-qs-panel button, #guiding-qs-panel li");
-    const asked = await page.evaluate(() => document.querySelector("#guiding-qs-panel .is-asked, #guiding-qs-panel [aria-pressed='true']") != null);
-    assert.equal(asked, true);
-    await page.click("#open-setup");
-    await page.click("#new-session");
-    await page.waitForFunction(() => /Started a fresh session/.test(
-      `${document.querySelector("#session-status")?.textContent || ""} ${document.querySelector("#status")?.textContent || ""}`,
-    ));
-    await page.click("#open-prompts");
-    await page.waitForFunction(() => document.querySelector(".app").classList.contains("is-live"));
-    if (await page.locator("#guiding-qs-panel").isHidden()) await page.click("#guiding-qs-toggle");
-    const resetAsked = await page.evaluate(() => document.querySelector("#guiding-qs-panel .is-asked, #guiding-qs-panel [aria-pressed='true']") != null);
-    assert.equal(resetAsked, false);
-
-    await page.click("#guiding-qs-toggle");
-    await page.waitForFunction(() => document.querySelector("#guiding-qs-panel")?.hidden !== false);
-    const closed = await page.evaluate(() => ({
-      button: document.querySelector("#guiding-qs-toggle")?.textContent || "",
-      overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+    await page.click("#clues-guiding-qs-toggle");
+    await page.waitForFunction(() => document.querySelector("#clues-guiding-qs-panel")?.hidden === false);
+    const cluesShown = await page.evaluate(() => ({
+      button: document.querySelector("#clues-guiding-qs-toggle")?.textContent || "",
+      text: document.querySelector("#clues-guiding-qs-panel")?.innerText || "",
     }));
-    assert.match(closed.button, /Guiding Qs/);
-    assert.equal(closed.overflow, false);
-    await page.screenshot({ path: `${shots}/ipad-landscape-guiding-qs-hidden.png` });
+    assert.match(cluesShown.button, /Hide Qs/);
+    assert.match(cluesShown.text, /What is the first decision/);
+    await page.click("#clues-guiding-qs-toggle");
+    await page.waitForFunction(() => document.querySelector("#clues-guiding-qs-panel")?.hidden !== false);
     await context.close();
   } finally {
     if (browser) await browser.close();
@@ -217,11 +186,13 @@ test("Ordered guiding questions stay hideable on the right and follow Prev/Next"
   }
 });
 
-test("the shell is v21 and Setup offers Include AI guiding questions", async () => {
+test("the shell is v22 and Setup offers Include AI guiding questions for Clues", async () => {
   const html = (await import("node:fs")).readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = (await import("node:fs")).readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.match(html, /Include AI guiding questions/);
-  assert.match(html, /v21/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v21"/);
+  assert.match(html, /right side of Clues/);
+  assert.doesNotMatch(html, /right side of Ordered and Clues/);
+  assert.match(html, /v22/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v22"/);
   assert.match(sw, /lib\/guiding\.js/);
 });
