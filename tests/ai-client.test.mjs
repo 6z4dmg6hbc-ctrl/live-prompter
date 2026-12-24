@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
+  LIVE_APP_URL,
   aiStatusText,
   blendAiClues,
   candidateChunks,
@@ -9,8 +10,10 @@ import {
   documentsFromChunks,
   fetchHealth,
   pollPrepJob,
+  postApi,
   resolvePrepAiMode,
   startPrepJob,
+  staticHostApiMessage,
 } from "../lib/ai.js";
 import { fetchWebpage } from "../lib/webpage.js";
 
@@ -153,7 +156,53 @@ test("health fetch failure is treated as the on-device fallback", async () => {
 
 test("the service worker never caches API routes", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v20"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v21"/);
   assert.match(sw, /\/api\//);
+  assert.match(sw, /if \(request\.method !== "GET"\) return;/);
   assert.match(sw, /lib\/ai\.js/);
+});
+
+test("HTTP 405 and GitHub Pages hosts explain that AI needs the live Vercel app", async () => {
+  assert.equal(LIVE_APP_URL, "https://live-prompter-sandy.vercel.app");
+  const friendly = staticHostApiMessage();
+  assert.match(friendly, /AI organize/i);
+  assert.match(friendly, /Webpage/i);
+  assert.match(friendly, /https:\/\/live-prompter-sandy\.vercel\.app/);
+  assert.match(friendly, /GitHub Pages/i);
+  assert.doesNotMatch(friendly, /Request failed \(405\)/);
+
+  await assert.rejects(
+    () =>
+      postApi("./api/prep-jobs", { goal: "Outage" }, {
+        hostname: "127.0.0.1",
+        fetchImpl: async () => new Response("<html><h1>405 Not Allowed</h1></html>", { status: 405 }),
+      }),
+    (error) => {
+      assert.match(error.message, /https:\/\/live-prompter-sandy\.vercel\.app/);
+      assert.doesNotMatch(error.message, /Request failed \(405\)/);
+      assert.equal(error.status, 405);
+      return true;
+    },
+  );
+
+  let fetched = 0;
+  await assert.rejects(
+    () =>
+      startPrepJob(
+        { goal: "Outage", documents: [{ name: "n.txt", text: "112 MVA" }] },
+        {
+          hostname: "6z4dmg6hbc-ctrl.github.io",
+          fetchImpl: async () => {
+            fetched += 1;
+            return new Response("{}", { status: 200 });
+          },
+        },
+      ),
+    (error) => {
+      assert.match(error.message, /https:\/\/live-prompter-sandy\.vercel\.app/);
+      assert.doesNotMatch(error.message, /Request failed \(405\)/);
+      return true;
+    },
+  );
+  assert.equal(fetched, 0);
 });

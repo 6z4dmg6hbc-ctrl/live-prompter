@@ -2,7 +2,7 @@
  * Precache the app shell. Bump CACHE_VERSION when any cached file changes
  * so installed copies drop the old cache and pick up the new files.
  */
-const CACHE_VERSION = "live-prompter-v20";
+const CACHE_VERSION = "live-prompter-v21";
 
 const ASSETS = [
   "./",
@@ -88,7 +88,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith("/sw.js")) return;
-  if (url.pathname.includes("/api/")) return;
+  // Keep /api/* on the network. GitHub Pages has no functions, and a cached
+  // shell response would hide the 405 that the app turns into a Vercel link.
+  if (url.pathname.includes("/api/") || url.pathname.endsWith("/api")) return;
 
   event.respondWith(fromCache(request));
 });

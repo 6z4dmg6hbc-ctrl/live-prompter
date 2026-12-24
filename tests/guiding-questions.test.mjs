@@ -15,6 +15,7 @@ import {
   hasGuidingQuestions,
   normalizeGuidingQuestions,
   questionsForBeat,
+  rankGuidingBeatsForClues,
   readGuidingPanelOpen,
   writeGuidingPanelOpen,
 } from "../lib/guiding.js";
@@ -241,4 +242,40 @@ test("Setup and Ordered markup include the guiding questions controls", () => {
   assert.match(app, /normalizeGuidingQuestions\(guidingQuestions\)/);
   assert.match(readme, /includeGuidingQuestions/);
   assert.match(readme, /guidingQuestions/);
+});
+
+test("Clues guiding questions stay grouped by beat and lift the beats that match live cards or speech", () => {
+  const questions = [
+    { beatIndex: 0, heading: "Summer peak", questions: ["What was the July peak?"] },
+    { beatIndex: 1, heading: "Spare transformer", questions: ["How long is the lead time?"] },
+    { beatIndex: 2, heading: "Outage window", questions: ["Which two weeks should we pick?"] },
+    { heading: "", questions: ["What decision do we need?"] },
+  ];
+  const idle = rankGuidingBeatsForClues(questions, { cards: [], speech: "" });
+  assert.deepEqual(
+    idle.map((entry) => entry.heading || "General"),
+    ["Summer peak", "Spare transformer", "Outage window", "General"],
+  );
+  assert.equal(idle.every((entry) => entry.relevant === false), true);
+
+  const ranked = rankGuidingBeatsForClues(questions, {
+    cards: [{ text: "The spare transformer lead time is 16 months.", fileName: "talk-outline.md" }],
+    speech: "the spare transformer lead time",
+  });
+  assert.equal(ranked[0].heading, "Spare transformer");
+  assert.equal(ranked[0].relevant, true);
+  assert.deepEqual(ranked[0].questions, ["How long is the lead time?"]);
+  assert.equal(ranked.some((entry) => entry.heading === "Summer peak"), true);
+  assert.equal(ranked.some((entry) => entry.heading === "Outage window"), true);
+  assert.equal(ranked.find((entry) => entry.heading === "Summer peak")?.relevant, false);
+
+  const spoken = rankGuidingBeatsForClues(questions, {
+    cards: [
+      { text: "Why summer peak matters. The Riverside 138 kV tie carries the neighborhood.", fileName: "talk-outline.md" },
+      { text: "The decision we need today is a two-week outage window in September.", fileName: "talk-outline.md" },
+    ],
+    speech: "the spare transformer lead time is sixteen months",
+  });
+  assert.equal(spoken[0].heading, "Spare transformer");
+  assert.equal(spoken[0].relevant, true);
 });

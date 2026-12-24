@@ -643,7 +643,8 @@ textarea.is-expanded { resize: none; }
 .guiding-qs-empty { margin: 0 0 8px; }
 
 @media (max-width: 699px) {
-  .ordered-layout { flex-direction: column; }
+  .ordered-layout,
+  .clues-layout { flex-direction: column; }
   .guiding-qs-panel {
     flex: 0 1 auto;
     max-height: 34%;
@@ -651,10 +652,60 @@ textarea.is-expanded { resize: none; }
 }
 
 #pane-clues {
+  overflow: hidden;
   background: var(--clues-panel);
   border-left-color: var(--clues-line);
   color: var(--clues-text);
 }
+
+.clues-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.clues-head h2 { margin: 0; }
+
+.clues-guiding-qs-panel .badge,
+#clues-guiding-qs-toggle .badge {
+  background: var(--clues-line);
+  color: var(--clues-panel);
+}
+
+.clues-layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  gap: 10px;
+}
+
+.clues-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.guiding-beat { margin: 0 0 12px; }
+
+.guiding-beat h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.guiding-beat.is-relevant {
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(14, 116, 144, 0.12);
+}
+
+.guiding-beat.is-relevant h4 { color: var(--clues-label); }
 
 #pane-ordered h2 { color: var(--ordered-label); }
 #pane-clues h2 { color: var(--clues-label); }

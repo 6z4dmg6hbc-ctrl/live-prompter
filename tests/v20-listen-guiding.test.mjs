@@ -217,11 +217,11 @@ test("Ordered guiding questions stay hideable on the right and follow Prev/Next"
   }
 });
 
-test("the shell is v20 and Setup offers Include AI guiding questions", async () => {
+test("the shell is v21 and Setup offers Include AI guiding questions", async () => {
   const html = (await import("node:fs")).readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = (await import("node:fs")).readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.match(html, /Include AI guiding questions/);
-  assert.match(html, /v20/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v20"/);
+  assert.match(html, /v21/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v21"/);
   assert.match(sw, /lib\/guiding\.js/);
 });
