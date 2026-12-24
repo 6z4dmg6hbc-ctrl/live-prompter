@@ -1,4 +1,5 @@
 import {
+  LIVE_APP_URL,
   aiStatusText,
   blendAiClues,
   botPrepReady,
@@ -6,6 +7,7 @@ import {
   createLiveAiGate,
   documentsFromChunks,
   fetchHealth,
+  isStaticPagesHost,
   pollPrepJob,
   postApi,
   readPasscode,
@@ -15,6 +17,7 @@ import {
   savePasscode,
   saveWebhookSettings,
   startPrepJob,
+  staticHostApiMessage,
 } from "./lib/ai.js";
 import { backupFilename, buildLibraryBackup, parseLibraryBackup, restoreLibraryBackup } from "./lib/backup.js";
 import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
@@ -24,6 +27,7 @@ import {
   mergeGuidingQuestions,
   normalizeGuidingQuestions,
   questionsForBeat,
+  rankGuidingBeatsForClues,
   readGuidingPanelOpen,
   writeGuidingPanelOpen,
 } from "./lib/guiding.js";
@@ -47,6 +51,36 @@ import { APP_VERSION, updateApp } from "./lib/update.js";
 import { fetchWebpage } from "./lib/webpage.js";
 
 const $ = (id) => document.getElementById(id);
+
+let forcedApiHostname = "";
+
+function apiHostname() {
+  return forcedApiHostname || globalThis.location?.hostname || "";
+}
+
+function apiCallOptions() {
+  return { passcode: readPasscode(), hostname: apiHostname() };
+}
+
+function fillStatusNode(node, text) {
+  if (!node) return;
+  const message = String(text || "");
+  node.replaceChildren();
+  const index = message.indexOf(LIVE_APP_URL);
+  if (index === -1) {
+    node.textContent = message;
+    return;
+  }
+  if (index > 0) node.append(message.slice(0, index));
+  const link = document.createElement("a");
+  link.href = LIVE_APP_URL;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = LIVE_APP_URL;
+  node.append(link);
+  const rest = message.slice(index + LIVE_APP_URL.length);
+  if (rest) node.append(rest);
+}
 
 const state = {
   db: null,
@@ -499,6 +533,10 @@ async function refreshAiStatus() {
 
 async function organizeOrderedWithAi() {
   const status = $("ai-prep-status");
+  if (isStaticPagesHost(apiHostname())) {
+    fillStatusNode(status, staticHostApiMessage());
+    return;
+  }
   if ($("paste")?.value.trim()) {
     await addPaste(state.setId, state.files, "paste");
   }
@@ -521,7 +559,7 @@ async function organizeOrderedWithAi() {
     let guidingQuestions = [];
     if (mode === "xai") {
       if (status) status.textContent = "Organizing notes into speaking beats…";
-      const result = await postApi("./api/ai/prep", body, { passcode: readPasscode() });
+      const result = await postApi("./api/ai/prep", body, apiCallOptions());
       markdown = result.markdown;
       guidingQuestions = result.guidingQuestions;
     } else {
@@ -534,8 +572,8 @@ async function organizeOrderedWithAi() {
         body.webhookUrl = readWebhookUrl();
         body.webhookKey = readWebhookKey();
       }
-      const started = await startPrepJob(body, { passcode: readPasscode() });
-      const done = await pollPrepJob(started.jobId, started.readToken, { passcode: readPasscode() });
+      const started = await startPrepJob(body, apiCallOptions());
+      const done = await pollPrepJob(started.jobId, started.readToken, apiCallOptions());
       markdown = done.markdown;
       guidingQuestions = done.guidingQuestions;
     }
@@ -549,7 +587,7 @@ async function organizeOrderedWithAi() {
         : "Added AI organized beats. Original documents are still in this set.";
     }
   } catch (error) {
-    if (status) status.textContent = error.message || "AI organize is unavailable. Ordered still uses the original notes.";
+    fillStatusNode(status, error.message || "AI organize is unavailable. Ordered still uses the original notes.");
   }
 }
 
@@ -598,6 +636,89 @@ function clueSearchBar() {
   return bar;
 }
 
+function cluesGuidingBadgeCount() {
+  return rankGuidingBeatsForClues(currentSetGuidingQuestions()).reduce(
+    (count, group) => count + group.questions.length,
+    0,
+  );
+}
+
+function renderCluesGuidingPanel() {
+  const panel = document.createElement("aside");
+  panel.id = "clues-guiding-qs-panel";
+  panel.className = "guiding-qs-panel clues-guiding-qs-panel";
+  panel.hidden = !guidingPanelOpen();
+  const title = document.createElement("h3");
+  title.textContent = "Guiding questions";
+  panel.append(title);
+  const groups = rankGuidingBeatsForClues(currentSetGuidingQuestions(), {
+    cards: state.materialStack,
+    speech: transcriptNow() || state.clueQuery,
+  });
+  if (!groups.length) {
+    const empty = document.createElement("p");
+    empty.className = "guiding-qs-empty pane-note";
+    empty.textContent = "No guiding questions yet. Turn on Include AI guiding questions in Setup, then tap AI organize into beats.";
+    panel.append(empty);
+    const setup = document.createElement("button");
+    setup.type = "button";
+    setup.className = "secondary";
+    setup.id = "clues-guiding-qs-setup";
+    setup.textContent = "Open Setup";
+    setup.addEventListener("click", () => {
+      state.settingsOpen = false;
+      state.setupOpen = true;
+      renderChrome();
+    });
+    panel.append(setup);
+    if (botPrepReady({ health: state.aiHealth, webhookUrl: readWebhookUrl(), webhookKey: readWebhookKey() }) || currentPrepAiMode() === "xai") {
+      const generate = document.createElement("button");
+      generate.type = "button";
+      generate.className = "secondary";
+      generate.id = "clues-guiding-qs-generate";
+      generate.textContent = "AI organize into beats";
+      generate.addEventListener("click", () => {
+        saveSettings(localStorage, { includeGuidingQuestions: true });
+        const toggle = $("include-guiding-questions");
+        if (toggle) toggle.checked = true;
+        organizeOrderedWithAi();
+      });
+      panel.append(generate);
+    }
+    return panel;
+  }
+  for (const group of groups) {
+    const section = document.createElement("section");
+    section.className = `guiding-beat${group.relevant ? " is-relevant" : ""}`;
+    section.dataset.beatHeading = group.heading || "General";
+    const heading = document.createElement("h4");
+    heading.textContent = group.heading || "General";
+    section.append(heading);
+    const list = document.createElement("ol");
+    for (const question of group.questions) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "guiding-q";
+      const asked = state.askedQuestions.has(askedKey(group.beatIndex, question));
+      button.classList.toggle("is-asked", asked);
+      button.setAttribute("aria-pressed", String(asked));
+      button.textContent = question;
+      button.addEventListener("click", () => {
+        const key = askedKey(group.beatIndex, question);
+        if (state.askedQuestions.has(key)) state.askedQuestions.delete(key);
+        else state.askedQuestions.add(key);
+        renderPanes();
+      });
+      item.append(button);
+      list.append(item);
+    }
+    section.append(list);
+    panel.append(section);
+  }
+  return panel;
+}
+
 function renderClues(pane) {
   const bar = clueSearchBar();
   const quiet = Boolean(state.live && !state.listening);
@@ -608,8 +729,34 @@ function renderClues(pane) {
   const start = input.selectionStart;
   const end = input.selectionEnd;
   pane.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "clues-head";
   const heading = document.createElement("h2");
   heading.textContent = "Clues";
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.id = "clues-guiding-qs-toggle";
+  toggle.className = "secondary guiding-qs-toggle";
+  const open = guidingPanelOpen();
+  toggle.textContent = open ? "Hide Qs" : "Guiding Qs";
+  const badgeCount = cluesGuidingBadgeCount();
+  if (badgeCount) {
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = String(badgeCount);
+    toggle.append(badge);
+  }
+  toggle.addEventListener("click", () => {
+    writeGuidingPanelOpen(localStorage, !guidingPanelOpen());
+    renderPanes();
+  });
+  head.append(heading, toggle);
+  pane.append(head);
+
+  const layout = document.createElement("div");
+  layout.className = "clues-layout";
+  const main = document.createElement("div");
+  main.className = "clues-main";
   const kicker = document.createElement("p");
   kicker.className = "pane-kicker";
   kicker.textContent = state.clueQuery.trim()
@@ -617,7 +764,7 @@ function renderClues(pane) {
     : quiet
       ? "Type a topic to search your notes"
       : "Matched to what you just said";
-  pane.append(heading, bar, kicker);
+  main.append(bar, kicker);
   if (state.aiNudge && !state.aiNudgeHidden) {
     const nudge = document.createElement("div");
     nudge.className = "ai-nudge";
@@ -633,7 +780,7 @@ function renderClues(pane) {
       renderPanes();
     });
     nudge.append(text, dismiss);
-    pane.append(nudge);
+    main.append(nudge);
   }
   if (!state.materialStack.length) {
     const note = document.createElement("p");
@@ -646,13 +793,15 @@ function renderClues(pane) {
         : settings.cluesAutoSearch === false
           ? "Auto-search is off. Type to search your notes."
           : "Clues from your notes show up here as you talk, with the file name.";
-    pane.append(note);
+    main.append(note);
   } else {
     const stack = document.createElement("div");
     stack.className = "stack";
     for (const card of state.materialStack) stack.append(renderCard(card));
-    pane.append(stack);
+    main.append(stack);
   }
+  layout.append(main, renderCluesGuidingPanel());
+  pane.append(layout);
   if (focused) {
     input.focus();
     if (start != null && end != null) input.setSelectionRange(start, end);
@@ -1493,33 +1642,42 @@ function webpageStatusId(field) {
 
 function setWebpageStatus(field, text) {
   const node = $(webpageStatusId(field));
-  if (node) node.textContent = text || "";
+  fillStatusNode(node, text);
   setStatus(text);
   node?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 async function addWebpage(setId, field) {
   if (!setId) return;
-  setWebpageStatus(field, "Loading webpage…");
-  const page = await fetchWebpage($(field).value, {
-    online: navigator.onLine,
-    serverFetch: async (url) => {
-      if (navigator.onLine === false) return null;
-      try {
-        return await postApi("./api/fetch-page", { url }, { passcode: readPasscode() });
-      } catch {
-        return null;
-      }
-    },
-  });
-  if (!page.ok) {
-    setWebpageStatus(field, page.message);
+  if (isStaticPagesHost(apiHostname())) {
+    setWebpageStatus(field, staticHostApiMessage());
     return;
   }
-  await ingestBytes(state.db, setId, page.fileName, new TextEncoder().encode(page.text), { sourceUrl: page.sourceUrl });
-  $(field).value = "";
-  setWebpageStatus(field, `Added ${page.fileName}.`);
-  await reload();
+  setWebpageStatus(field, "Loading webpage…");
+  try {
+    const page = await fetchWebpage($(field).value, {
+      online: navigator.onLine,
+      serverFetch: async (url) => {
+        if (navigator.onLine === false) return null;
+        try {
+          return await postApi("./api/fetch-page", { url }, apiCallOptions());
+        } catch (error) {
+          if (error?.status === 405 || isStaticPagesHost(apiHostname())) throw error;
+          return null;
+        }
+      },
+    });
+    if (!page.ok) {
+      setWebpageStatus(field, page.message);
+      return;
+    }
+    await ingestBytes(state.db, setId, page.fileName, new TextEncoder().encode(page.text), { sourceUrl: page.sourceUrl });
+    $(field).value = "";
+    setWebpageStatus(field, `Added ${page.fileName}.`);
+    await reload();
+  } catch (error) {
+    setWebpageStatus(field, error.message || staticHostApiMessage());
+  }
 }
 
 async function addPaste(setId, files, field) {
@@ -1929,6 +2087,9 @@ window.__prompter = {
   async setGuidingQuestions(questions) {
     await saveGuidingQuestions(questions);
     renderPanes();
+  },
+  forceApiHostname(hostname) {
+    forcedApiHostname = String(hostname || "");
   },
   aiStatus: () => $("ai-status")?.textContent || "",
   aiNudge: () => state.aiNudge,

@@ -38,7 +38,7 @@ Under **Listening & speech**, **Language** can be English, Russian, or English +
 6. Or paste a webpage link and tap **Add webpage**. A bare host such as `example.com/article` becomes `https://`. When the Vercel helper is available, Live Prompter asks `/api/fetch-page` to read the page, which avoids browser CORS blocks. If that helper is missing or the phone is offline, it tries a direct browser fetch. If the site still cannot be read, the app asks you to paste the text or save the page as a PDF.
 7. Name a set (for example "September outage") and tap **Add set** when the next meeting should not use this meeting's files. **Remove** drops one file. **Delete this set** drops the set. The **Source set** is where new documents go. When more than one Ordered set exists, open **Also include** and check the other sets to walk them together.
 8. Clues starts on **Use the same material as Ordered**. If the clues should come from other files, choose **Use its own material**. That opens **Clues material**, with its own sets, uploads, paste box, and webpage link. Adding or removing a Clues document does not change the Ordered set. When more than one Clues set exists, open **Also include** and check the other Clues sets to search them together.
-9. Under Ordered material, **AI organize into beats** can turn the included Ordered sets into short speaking beats. If text is still in **Paste text or notes**, that paste is saved first. The original documents stay in the set. Ordered and **Export complete slides** then use the new beats file as well. **Include AI guiding questions** is optional. Turn it on before organizing if you want questions for each beat. Questions follow the beat heading, so an earlier original note does not pick up another beat's questions. On the Ordered pane, **Guiding Qs** shows those questions on the right, and **Hide Qs** puts them away.
+9. Under Ordered material, **AI organize into beats** can turn the included Ordered sets into short speaking beats. If text is still in **Paste text or notes**, that paste is saved first. The original documents stay in the set. Ordered and **Export complete slides** then use the new beats file as well. **Include AI guiding questions** is optional. Turn it on before organizing if you want questions for each beat. Questions follow the beat heading, so an earlier original note does not pick up another beat's questions. On the Ordered pane, **Guiding Qs** shows those questions on the right, and **Hide Qs** puts them away. The Clues pane has the same **Guiding Qs** / **Hide Qs** control. Clues lists the questions by beat heading and, while live Clues are showing, lifts the beats that match the cards or recent speech.
 
 Under **AI assistant (Grok)**, **Prep AI mode** chooses how those beats are organized:
 
@@ -59,7 +59,7 @@ If you tap **Start listening** while the phone is offline, or live listening fai
 
 **Ordered** walks the notes from the first point to the last. Each step is a speaking beat: the heading stays with the lines under it, and the pane shows the step you are on, the point up next, and Prev / Next. In Setup, Ordered can wait until you have talked through the point, or move on a timer. If guiding questions were generated, **Guiding Qs** opens them on the right for the current beat. Tap a question to mark it asked. **Start a fresh session** clears those marks.
 
-**Clues** pulls the notes that match whatever you just said. Matches start after a couple of words and follow the latest part of the talk. The search box at the top of Clues looks up a word yourself, and clearing it goes back to live matching. In Setup, Clues can auto-search as you speak, and it can focus on just what you said or on recent context. When Clues has its own material, that search uses those documents. Otherwise it uses the Ordered material.
+**Clues** pulls the notes that match whatever you just said. Matches start after a couple of words and follow the latest part of the talk. The search box at the top of Clues looks up a word yourself, and clearing it goes back to live matching. If guiding questions were generated, **Guiding Qs** opens them on the right of Clues, grouped by beat. The beats that match the current Clues or recent speech move to the top. **Hide Qs** puts the panel away. In Setup, Clues can auto-search as you speak, and it can focus on just what you said or on recent context. When Clues has its own material, that search uses those documents. Otherwise it uses the Ordered material.
 
 On an iPad, and on a phone held sideways, Ordered sits on the left and Clues sits on the right. On an iPhone held upright, the two panes stay on screen with Ordered above Clues, because two narrow columns are hard to read. Each pane scrolls on its own. The words you just said stay in the strip above the panes.
 
@@ -91,7 +91,7 @@ Open the app once while you are online so it can store itself. After that it can
 
 ## Deploy on Vercel with Grok
 
-The same static files still work on GitHub Pages and with `python3 scripts/serve.py`. AI needs the Vercel functions in `api/`.
+The same static files still work on GitHub Pages and with `python3 scripts/serve.py`. AI organize and Webpage Link need the Vercel functions in `api/`. Open [https://live-prompter-sandy.vercel.app](https://live-prompter-sandy.vercel.app) for those features. A GitHub Pages copy shows that Vercel link instead of `Request failed (405)`.
 
 1. Import this repo into Vercel. Leave the root as the project root. No build command is required.
 2. Add environment variables:
@@ -107,7 +107,7 @@ The same static files still work on GitHub Pages and with `python3 scripts/serve
 
 ## Where it lives
 
-The page is [https://6z4dmg6hbc-ctrl.github.io/live-prompter/](https://6z4dmg6hbc-ctrl.github.io/live-prompter/). GitHub Pages serves the root of `main` on [github.com/6z4dmg6hbc-ctrl/live-prompter](https://github.com/6z4dmg6hbc-ctrl/live-prompter). The `.nojekyll` file tells Pages to publish the files as they are.
+The live app with AI is [https://live-prompter-sandy.vercel.app](https://live-prompter-sandy.vercel.app). GitHub Pages still serves a static copy at [https://6z4dmg6hbc-ctrl.github.io/live-prompter/](https://6z4dmg6hbc-ctrl.github.io/live-prompter/) from the root of `main` on [github.com/6z4dmg6hbc-ctrl/live-prompter](https://github.com/6z4dmg6hbc-ctrl/live-prompter). The `.nojekyll` file tells Pages to publish the files as they are. AI organize and Webpage Link need the Vercel app.
 
 ## For someone updating the page
 
