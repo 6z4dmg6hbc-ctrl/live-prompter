@@ -5,7 +5,7 @@ Live Prompter is a page you add to the Home Screen of an iPhone or iPad. While y
 - **Ordered** — walks the talk notes from the first point to the last, with the current point, the point up next, and Prev / Next.
 - **Clues** — pulls the notes that match what you just said, with the file name and the page, slide, or paragraph.
 
-There is no App Store install and nothing to sideload. The page is a website. Your notes stay on the phone.
+There is no App Store install and nothing to sideload. The page is a website. Notes stay on the device for offline presenting. On the Vercel app, Cloud sync can copy sets, documents, beats, and guiding questions between iPhone and iPad.
 
 ## Put it on the Home Screen
 
@@ -83,6 +83,8 @@ Tap **Export complete slides** to save the whole Ordered deck, including points 
 
 **Export library backup** saves every Ordered and Clues set, with the documents and library details, as a JSON file. **Import backup** loads that file, adds sets the phone does not already have, skips a document that is already in the matching set, and reports what was restored. Import does not delete unrelated sets.
 
+On the Vercel app, **Settings** includes **Cloud sync**. The status line shows whether the library is synced, syncing, saved locally while offline, or unavailable. **Sync now** runs a sync immediately. Sync keeps working from the notes already on the phone, then copies library changes in the background. Device-only secrets such as the transcription key, webhook key, and passcode stay on that device.
+
 **Start a fresh session** stops listening, clears the transcript, cards, goal, audience, and unsaved paste boxes, and returns Ordered to the first point. Saved sets and documents stay. The status line says **Started a fresh session.**
 
 ## When the phone is offline
@@ -97,10 +99,10 @@ The same static files still work on GitHub Pages and with `python3 scripts/serve
 2. Add environment variables:
    - `PROMPTER_WEBHOOK_URL` — Grok Bot automation webhook. Used for prep-time beat organizing with no xAI key.
    - `PROMPTER_WEBHOOK_KEY` — bearer key for that webhook. It stays on the server.
-   - `BLOB_READ_WRITE_TOKEN` — optional private Vercel Blob token for async prep jobs. Without it, local and test runs store jobs in a temp folder.
+   - `BLOB_READ_WRITE_TOKEN` — optional private Vercel Blob token for async prep jobs and Cloud sync. Without it, local and test runs store prep jobs in a temp folder, and Cloud sync reports that it is unavailable.
    - `XAI_API_KEY` — optional xAI key for Direct xAI API prep and live AI clues. It stays on the server and is never sent to the browser.
    - `XAI_MODEL` — optional. The default is `grok-4.3`.
-   - `APP_PASSCODE` — optional. When set, `/api/ai/*`, `/api/fetch-page`, and `POST /api/prep-jobs` require the `x-app-passcode` header. Enter the same passcode in Setup.
+   - `APP_PASSCODE` — optional. When set, `/api/ai/*`, `/api/fetch-page`, `/api/library`, and `POST /api/prep-jobs` require the `x-app-passcode` header. Enter the same passcode in Setup.
 3. Deploy. Open the Vercel URL, then add that page to the Home Screen if you want the app window.
 
 `GET /api/health` reports whether the xAI key, Grok Bot webhook, Blob token, and passcode are configured. The Grok key and webhook key are not stored in this repo.
@@ -127,7 +129,7 @@ npm test
 npm run demo
 ```
 
-`npm test` checks document reading, search, Clues material, settings storage, library backup, slide export, webpage links, offline listening, the Vercel AI routes, Grok Bot prep jobs, and that no API key is stored in the repo. `npm run demo` needs Google Chrome. It loads the sample notes in `samples/`, feeds a made-up transcript, and writes screenshots to `docs/screenshots/`.
+`npm test` checks document reading, search, Clues material, settings storage, library backup, Cloud sync, slide export, webpage links, offline listening, the Vercel AI routes, Grok Bot prep jobs, and that no API key is stored in the repo. `npm run demo` needs Google Chrome. It loads the sample notes in `samples/`, feeds a made-up transcript, and writes screenshots to `docs/screenshots/`.
 
 When you add or rename a file the page loads, add it to the list in `sw.js` and change `CACHE_VERSION`. Otherwise phones keep the old copy.
 
