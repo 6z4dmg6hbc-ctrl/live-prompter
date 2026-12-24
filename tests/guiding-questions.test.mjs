@@ -231,17 +231,23 @@ test("Grok Bot prep stores includeGuidingQuestions and returns callback guiding 
   }
 });
 
-test("Setup and Ordered markup include the guiding questions controls", () => {
+test("Setup and Clues markup include the guiding questions controls", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   assert.match(html, /id="include-guiding-questions"/);
   assert.match(html, /Include AI guiding questions/);
+  assert.match(html, /right side of Clues/);
+  assert.doesNotMatch(html, /right side of Ordered and Clues/);
   assert.match(app, /includeGuidingQuestions/);
   assert.match(app, /guidingQuestions/);
   assert.match(app, /normalizeGuidingQuestions\(guidingQuestions\)/);
+  assert.match(app, /clues-guiding-qs-toggle/);
+  assert.doesNotMatch(app, /id = "guiding-qs-toggle"/);
   assert.match(readme, /includeGuidingQuestions/);
   assert.match(readme, /guidingQuestions/);
+  assert.match(readme, /right of Clues/);
+  assert.doesNotMatch(readme, /On the Ordered pane, \*\*Guiding Qs\*\*/);
 });
 
 test("Clues guiding questions stay grouped by beat and lift the beats that match live cards or speech", () => {

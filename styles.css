@@ -296,6 +296,19 @@ button { cursor: pointer; }
 #bot-webhook-panel { display: grid; gap: 10px; margin: 0 0 10px; }
 #bot-webhook-connected { margin: 0 0 10px; }
 
+#settings-panel .field { margin: 10px 0 8px; }
+.webhook-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+}
+.webhook-actions button { min-height: 40px; }
+.webhook-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .ai-nudge {
   display: flex;
   gap: 8px;
@@ -836,6 +849,7 @@ textarea.is-expanded { resize: none; }
   line-height: 1;
 }
 
+.card-text strong { font-weight: 750; }
 .card-text mark.hit {
   background: var(--highlight);
   color: var(--highlight-ink);
