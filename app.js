@@ -22,6 +22,20 @@ import {
 import { backupFilename, buildLibraryBackup, parseLibraryBackup, restoreLibraryBackup } from "./lib/backup.js";
 import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
 import { splitMarkdownBold } from "./lib/display.js";
+import {
+  DEFAULT_GUIDING_SPLIT,
+  DEFAULT_ORDERED_SPLIT,
+  GUIDING_SPLIT_KEY,
+  GUIDING_SPLIT_MAX,
+  GUIDING_SPLIT_MIN,
+  ORDERED_SPLIT_KEY,
+  ORDERED_SPLIT_MAX,
+  ORDERED_SPLIT_MIN,
+  fullscreenButtonLabel,
+  readSplit,
+  resetSplit,
+  writeSplit,
+} from "./lib/layout.js";
 import { createSet, deleteSet, listFiles, listSets, openDb, putSet, saveSession, setLane } from "./lib/db.js";
 import {
   hasGuidingQuestions,
@@ -133,6 +147,10 @@ const state = {
   syncing: false,
   syncStatus: "",
   lastSyncedAt: "",
+  fullscreen: false,
+  nativeFullscreen: false,
+  orderedSplit: DEFAULT_ORDERED_SPLIT,
+  guidingSplit: DEFAULT_GUIDING_SPLIT,
 };
 
 function readPins() {
@@ -227,10 +245,24 @@ function renderTranscript() {
 function renderChrome() {
   const app = document.querySelector(".app");
   const listeningOff = Boolean(state.live && !state.listening);
+  if (!state.live && state.fullscreen) {
+    state.fullscreen = false;
+    state.nativeFullscreen = false;
+    exitNativeFullscreen();
+  }
   app.classList.toggle("is-live", Boolean(state.live));
   app.classList.toggle("setup-open", Boolean(state.live && state.setupOpen));
   app.classList.toggle("settings-open", Boolean(state.settingsOpen));
   app.classList.toggle("prompts-quiet", listeningOff);
+  app.classList.toggle("is-fullscreen", Boolean(state.fullscreen && state.live));
+  const fullscreenOn = Boolean(state.fullscreen && state.live);
+  const toggleFullscreen = $("toggle-fullscreen");
+  if (toggleFullscreen) {
+    toggleFullscreen.textContent = fullscreenButtonLabel(fullscreenOn);
+    toggleFullscreen.setAttribute("aria-pressed", String(fullscreenOn));
+  }
+  const exitFullscreen = $("exit-fullscreen");
+  if (exitFullscreen) exitFullscreen.hidden = !fullscreenOn;
   const settingsPanel = $("settings-panel");
   if (settingsPanel) settingsPanel.hidden = !state.settingsOpen;
   const button = $("listen");
@@ -839,7 +871,11 @@ function renderClues(pane) {
     for (const card of state.materialStack) stack.append(renderCard(card));
     main.append(stack);
   }
-  layout.append(main, renderCluesGuidingPanel());
+  const guidingOpen = guidingPanelOpen();
+  layout.append(main);
+  if (guidingOpen) layout.append(createGuidingSplitHandle());
+  layout.append(renderCluesGuidingPanel());
+  applyGuidingSplit(layout);
   pane.append(layout);
   if (focused) {
     input.focus();
@@ -1042,8 +1078,159 @@ function renderOrdered(pane) {
 function renderPanes() {
   renderOrdered($("pane-ordered"));
   renderClues($("pane-clues"));
+  applyOrderedSplit();
   renderAdvanceSettings();
   renderChrome();
+}
+
+function currentOrderedSplit() {
+  return readSplit(localStorage, ORDERED_SPLIT_KEY, ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT);
+}
+
+function currentGuidingSplit() {
+  return readSplit(localStorage, GUIDING_SPLIT_KEY, GUIDING_SPLIT_MIN, GUIDING_SPLIT_MAX, DEFAULT_GUIDING_SPLIT);
+}
+
+function applyOrderedSplit(value = currentOrderedSplit()) {
+  const next = writeSplit(localStorage, ORDERED_SPLIT_KEY, value, ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT);
+  state.orderedSplit = next;
+  const panes = $("panes");
+  if (panes) panes.style.setProperty("--ordered-split", `${next}%`);
+  const handle = $("pane-split-ordered");
+  if (handle) handle.setAttribute("aria-valuenow", String(next));
+  return next;
+}
+
+function applyGuidingSplit(layout = document.querySelector(".clues-layout"), value = currentGuidingSplit()) {
+  const next = writeSplit(localStorage, GUIDING_SPLIT_KEY, value, GUIDING_SPLIT_MIN, GUIDING_SPLIT_MAX, DEFAULT_GUIDING_SPLIT);
+  state.guidingSplit = next;
+  if (layout) layout.style.setProperty("--guiding-split", `${next}%`);
+  const handle = document.getElementById("pane-split-guiding");
+  if (handle) handle.setAttribute("aria-valuenow", String(next));
+  return next;
+}
+
+function resetOrderedSplit() {
+  resetSplit(localStorage, ORDERED_SPLIT_KEY, DEFAULT_ORDERED_SPLIT);
+  applyOrderedSplit(DEFAULT_ORDERED_SPLIT);
+}
+
+function resetGuidingSplit() {
+  resetSplit(localStorage, GUIDING_SPLIT_KEY, DEFAULT_GUIDING_SPLIT);
+  applyGuidingSplit(document.querySelector(".clues-layout"), DEFAULT_GUIDING_SPLIT);
+}
+
+function createGuidingSplitHandle() {
+  const handle = document.createElement("div");
+  handle.id = "pane-split-guiding";
+  handle.className = "pane-split pane-split-guiding";
+  handle.setAttribute("role", "separator");
+  handle.tabIndex = 0;
+  handle.setAttribute("aria-orientation", "vertical");
+  handle.setAttribute("aria-label", "Resize Clues and Guiding questions");
+  handle.setAttribute("aria-valuemin", String(GUIDING_SPLIT_MIN));
+  handle.setAttribute("aria-valuemax", String(GUIDING_SPLIT_MAX));
+  handle.setAttribute("aria-valuenow", String(currentGuidingSplit()));
+  bindSplitHandle(handle, {
+    onDrag(event) {
+      const layout = handle.parentElement;
+      if (!layout) return;
+      const rect = layout.getBoundingClientRect();
+      if (!rect.width) return;
+      const pct = ((rect.right - event.clientX) / rect.width) * 100;
+      applyGuidingSplit(layout, pct);
+    },
+    onReset: resetGuidingSplit,
+    onNudge(delta) {
+      applyGuidingSplit(handle.parentElement, currentGuidingSplit() + delta);
+    },
+    invertArrows: true,
+  });
+  return handle;
+}
+
+function bindSplitHandle(handle, { onDrag, onReset, onNudge, invertArrows = false }) {
+  if (!handle || handle.dataset.splitBound === "1") return;
+  handle.dataset.splitBound = "1";
+  let dragging = false;
+  handle.addEventListener("pointerdown", (event) => {
+    if (event.button != null && event.button !== 0) return;
+    dragging = true;
+    handle.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (!dragging) return;
+    onDrag(event);
+  });
+  const stopDrag = () => {
+    dragging = false;
+  };
+  handle.addEventListener("pointerup", stopDrag);
+  handle.addEventListener("pointercancel", stopDrag);
+  handle.addEventListener("dblclick", (event) => {
+    event.preventDefault();
+    onReset();
+  });
+  handle.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const direction = event.key === "ArrowRight" ? 1 : -1;
+    onNudge(invertArrows ? -direction * 2 : direction * 2);
+  });
+}
+
+async function enterNativeFullscreen() {
+  const root = document.documentElement;
+  if (!root || typeof root.requestFullscreen !== "function") return;
+  try {
+    await root.requestFullscreen();
+    state.nativeFullscreen = Boolean(document.fullscreenElement);
+  } catch {
+    state.nativeFullscreen = false;
+  }
+}
+
+async function exitNativeFullscreen() {
+  if (!document.fullscreenElement || typeof document.exitFullscreen !== "function") {
+    state.nativeFullscreen = false;
+    return;
+  }
+  try {
+    await document.exitFullscreen();
+  } catch {
+    // CSS full screen still exits even if the native API refuses.
+  }
+  state.nativeFullscreen = false;
+}
+
+function setFullscreen(on) {
+  const next = Boolean(on) && Boolean(state.live);
+  state.fullscreen = next;
+  renderChrome();
+  if (next) enterNativeFullscreen();
+  else exitNativeFullscreen();
+}
+
+function bindPaneLayout() {
+  state.orderedSplit = currentOrderedSplit();
+  state.guidingSplit = currentGuidingSplit();
+  applyOrderedSplit(state.orderedSplit);
+  const orderedHandle = $("pane-split-ordered");
+  bindSplitHandle(orderedHandle, {
+    onDrag(event) {
+      const panes = $("panes");
+      if (!panes) return;
+      const rect = panes.getBoundingClientRect();
+      if (!rect.width) return;
+      const pct = ((event.clientX - rect.left) / rect.width) * 100;
+      applyOrderedSplit(pct);
+    },
+    onReset: resetOrderedSplit,
+    onNudge(delta) {
+      applyOrderedSplit(currentOrderedSplit() + delta);
+    },
+  });
 }
 
 function fillFileList(list, files, chunks) {
@@ -1561,6 +1748,31 @@ $("hearing-listen").addEventListener("click", () => {
 
 $("open-prompts").addEventListener("click", () => {
   openPrompts();
+});
+
+$("toggle-fullscreen")?.addEventListener("click", () => {
+  setFullscreen(!state.fullscreen);
+});
+
+$("exit-fullscreen")?.addEventListener("click", () => {
+  setFullscreen(false);
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && state.fullscreen) {
+    event.preventDefault();
+    setFullscreen(false);
+  }
+});
+
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && state.nativeFullscreen) {
+    state.nativeFullscreen = false;
+    if (state.fullscreen) {
+      state.fullscreen = false;
+      renderChrome();
+    }
+  }
 });
 
 $("goal").addEventListener("input", persistPrep);
@@ -2429,6 +2641,7 @@ async function init() {
   if (!isStandalone() && localStorage.getItem("lp.installHint") !== "1") {
     $("install-hint").hidden = false;
   }
+  bindPaneLayout();
   renderChrome();
   renderPanes();
   state.db = await openDb();
