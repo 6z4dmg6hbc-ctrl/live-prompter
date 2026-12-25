@@ -56,8 +56,8 @@ test("the v23 shell adds cloud sync and keeps backup controls", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /v23/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v23"/);
+  assert.match(html, /v24/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v24"/);
   assert.match(sw, /lib\/sync\.js/);
   assert.match(sw, /\/api\//);
   assert.match(html, /id="cloud-sync-status"/);
@@ -99,7 +99,7 @@ test("Settings shows Cloud sync status and a Sync now button on iPad", async () 
     assert.ok(panel.status.length > 0);
     assert.equal(panel.exportBackup, true);
     assert.equal(panel.importBackup, true);
-    assert.equal(panel.version, "v23");
+    assert.equal(panel.version, "v24");
     await page.screenshot({ path: `${shots}/ipad-settings-cloud-sync.png` });
     await context.close();
   } finally {

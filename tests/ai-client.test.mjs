@@ -156,7 +156,7 @@ test("health fetch failure is treated as the on-device fallback", async () => {
 
 test("the service worker never caches API routes", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v23"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v24"/);
   assert.match(sw, /\/api\//);
   assert.match(sw, /if \(request\.method !== "GET"\) return;/);
   assert.match(sw, /lib\/ai\.js/);

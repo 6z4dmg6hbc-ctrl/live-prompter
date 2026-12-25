@@ -190,12 +190,12 @@ test("AI organize on a GitHub Pages host shows the Vercel link instead of Reques
   }
 });
 
-test("the shell is v23 and Clues markup can host the guiding questions panel", () => {
+test("the shell is v24 and Clues markup can host the guiding questions panel", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /v23/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v23"/);
+  assert.match(html, /v24/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v24"/);
   assert.match(app, /clues-guiding-qs-toggle/);
   assert.match(app, /clues-guiding-qs-panel/);
   assert.match(app, /rankGuidingBeatsForClues/);

@@ -46,7 +46,7 @@
         <section class="setup-group" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Settings</h2>
           <p class="hint">Pull the latest Live Prompter and reload. Saved sets, notes, and settings stay on this device.</p>
-          <p id="app-version" class="app-version">v23</p>
+          <p id="app-version" class="app-version">v24</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="update-app">Update app</button>
             <button type="button" class="secondary" id="settings-speech">Listening &amp; speech</button>
@@ -408,6 +408,17 @@
 
       <div id="panes" class="panes">
         <section id="pane-ordered" class="pane" aria-label="Ordered"></section>
+        <div
+          id="pane-split-ordered"
+          class="pane-split pane-split-ordered"
+          role="separator"
+          tabindex="0"
+          aria-orientation="vertical"
+          aria-label="Resize Ordered and Clues"
+          aria-valuemin="22"
+          aria-valuemax="78"
+          aria-valuenow="50"
+        ></div>
         <section id="pane-clues" class="pane" aria-label="Clues"></section>
       </div>
 
@@ -425,7 +436,9 @@
       <div class="controls">
         <button type="button" id="listen" class="listen" aria-pressed="false">Start listening</button>
         <button type="button" class="secondary" id="open-prompts">Open prompts without listening</button>
+        <button type="button" class="secondary" id="toggle-fullscreen" aria-pressed="false">Full screen</button>
       </div>
+      <button type="button" class="secondary" id="exit-fullscreen" hidden>Exit full screen</button>
       <p id="status" class="status" role="status"></p>
     </div>
   </div>

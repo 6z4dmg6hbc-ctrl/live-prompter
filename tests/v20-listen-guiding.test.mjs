@@ -186,13 +186,13 @@ test("Ordered keeps full width with no Guiding Qs, and Clues still has hideable 
   }
 });
 
-test("the shell is v23 and Setup offers Include AI guiding questions for Clues", async () => {
+test("the shell is v24 and Setup offers Include AI guiding questions for Clues", async () => {
   const html = (await import("node:fs")).readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = (await import("node:fs")).readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.match(html, /Include AI guiding questions/);
   assert.match(html, /right side of Clues/);
   assert.doesNotMatch(html, /right side of Ordered and Clues/);
-  assert.match(html, /v23/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v23"/);
+  assert.match(html, /v24/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v24"/);
   assert.match(sw, /lib\/guiding\.js/);
 });
