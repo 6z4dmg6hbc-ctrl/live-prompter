@@ -13,11 +13,14 @@ import {
   readPasscode,
   readWebhookKey,
   readWebhookUrl,
+  liveAiAssistNote,
+  prepAiXaiNote,
   resolvePrepAiMode,
   savePasscode,
   saveWebhookSettings,
   startPrepJob,
   staticHostApiMessage,
+  xaiAssistReady,
 } from "./lib/ai.js";
 import { backupFilename, buildLibraryBackup, parseLibraryBackup, restoreLibraryBackup } from "./lib/backup.js";
 import { cardId, kindLabel, mergeClueStack } from "./lib/cards.js";
@@ -80,8 +83,18 @@ function apiHostname() {
   return forcedApiHostname || globalThis.location?.hostname || "";
 }
 
-function apiCallOptions() {
-  return { passcode: readPasscode(), hostname: apiHostname() };
+function deviceXaiKey() {
+  return String(loadSettings(localStorage).xaiApiKey || "").trim();
+}
+
+function xaiFeaturesReady() {
+  return xaiAssistReady({ health: state.aiHealth, xaiApiKey: deviceXaiKey() });
+}
+
+function apiCallOptions({ xai = false } = {}) {
+  const options = { passcode: readPasscode(), hostname: apiHostname() };
+  if (xai) options.xaiApiKey = deviceXaiKey();
+  return options;
 }
 
 function fillStatusNode(node, text) {
@@ -509,7 +522,7 @@ function liveAiReady() {
     settings.liveAiAssist === true &&
       state.listening &&
       navigator.onLine !== false &&
-      state.aiHealth?.aiConfigured,
+      xaiFeaturesReady(),
   );
 }
 
@@ -541,7 +554,7 @@ async function runLiveAi(transcript) {
         currentStep: state.steps[state.stepIndex] || null,
         candidateChunks: candidateChunks(pool, 10),
       },
-      { passcode: readPasscode() },
+      apiCallOptions({ xai: true }),
     );
     state.aiClues = result.clues || [];
     if (result.nudge) {
@@ -559,21 +572,31 @@ function currentPrepAiMode() {
   return resolvePrepAiMode({
     stored: loadSettings(localStorage).prepAiMode,
     health: state.aiHealth,
+    xaiApiKey: deviceXaiKey(),
   });
 }
 
 function renderPrepAiMode() {
   const mode = currentPrepAiMode();
+  const ready = xaiFeaturesReady();
   const bot = $("prep-ai-bot");
   const xai = $("prep-ai-xai");
   if (bot) bot.setAttribute("aria-checked", mode === "bot" ? "true" : "false");
   if (xai) {
     xai.setAttribute("aria-checked", mode === "xai" ? "true" : "false");
-    xai.disabled = !state.aiHealth?.aiConfigured;
-    xai.title = xai.disabled ? "Add XAI_API_KEY on Vercel to use Direct xAI API." : "";
+    xai.disabled = !ready;
+    xai.title = xai.disabled ? "Add XAI_API_KEY on Vercel or save an xAI API key on this device to use Direct xAI API." : "";
   }
   const xaiNote = $("prep-ai-xai-note");
-  if (xaiNote) xaiNote.hidden = Boolean(state.aiHealth?.aiConfigured);
+  if (xaiNote) {
+    const note = prepAiXaiNote({ health: state.aiHealth, xaiApiKey: deviceXaiKey() });
+    xaiNote.hidden = !note;
+    xaiNote.textContent = note;
+  }
+  const liveNote = $("live-ai-assist-note");
+  if (liveNote) liveNote.textContent = liveAiAssistNote({ health: state.aiHealth, xaiApiKey: deviceXaiKey() });
+  const liveToggle = $("live-ai-assist");
+  if (liveToggle) liveToggle.disabled = !ready;
   const connected = Boolean(state.aiHealth?.botPrepConfigured);
   const panel = $("bot-webhook-panel");
   const badge = $("bot-webhook-connected");
@@ -594,6 +617,7 @@ function renderAiStatus() {
     prepAiMode: currentPrepAiMode(),
     webhookUrl: readWebhookUrl(),
     webhookKey: readWebhookKey(),
+    xaiApiKey: deviceXaiKey(),
   });
   const field = $("ai-passcode-field");
   if (field) field.hidden = !state.aiHealth?.passcodeRequired;
@@ -639,7 +663,7 @@ async function organizeOrderedWithAi() {
     let guidingQuestions = [];
     if (mode === "xai") {
       if (status) status.textContent = "Organizing notes into speaking beats…";
-      const result = await postApi("./api/ai/prep", body, apiCallOptions());
+      const result = await postApi("./api/ai/prep", body, apiCallOptions({ xai: true }));
       markdown = result.markdown;
       guidingQuestions = result.guidingQuestions;
     } else {
@@ -1538,7 +1562,9 @@ function xaiKeyStatusText(settings = loadSettings(localStorage)) {
   if (state.aiHealth?.aiConfigured) {
     return "Vercel already has XAI_API_KEY. You can leave this blank, or enter a key to use on this device.";
   }
-  if (settings.xaiApiKey) return "This device will send the saved xAI API key with Grok transcription requests.";
+  if (settings.xaiApiKey) {
+    return "This device will send the saved xAI API key with Grok transcription, Direct xAI API, and live AI assist requests.";
+  }
   if (speechEngine(settings.speechEngine) === "grok") return GROK_MISSING_KEY_MESSAGE;
   return "The xAI API key stays on this device and is never included in cloud sync or backups.";
 }
@@ -1604,6 +1630,7 @@ function chooseSpeechEngine(engine) {
 function saveXaiApiKey(value) {
   saveSettings(localStorage, { xaiApiKey: String(value || "") });
   renderSpeechEngine();
+  renderAiStatus();
 }
 
 function toggleSecretField(inputId, toggleId) {
@@ -2678,7 +2705,7 @@ $("prep-ai-bot")?.addEventListener("click", () => {
   renderAiStatus();
 });
 $("prep-ai-xai")?.addEventListener("click", () => {
-  if (!state.aiHealth?.aiConfigured) return;
+  if (!xaiFeaturesReady()) return;
   saveSettings(localStorage, { prepAiMode: "xai" });
   renderAiStatus();
 });
