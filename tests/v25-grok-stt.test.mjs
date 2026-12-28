@@ -57,8 +57,8 @@ test("the v25 shell adds Grok AI transcription settings and keeps API calls off 
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /v25/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v25"/);
+  assert.match(html, /v26/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v26"/);
   assert.match(sw, /lib\/grok-stt\.js/);
   assert.match(sw, /\/api\//);
   assert.match(html, /id="settings-speech-engine-browser"/);
@@ -99,7 +99,7 @@ test("Settings shows the Speech engine selector and xAI API key controls on iPad
       copyDisabled: document.querySelector("#settings-xai-key-copy")?.disabled,
       stored: JSON.parse(localStorage.getItem("lp.settings") || "{}"),
     }));
-    assert.equal(panel.version, "v25");
+    assert.equal(panel.version, "v26");
     assert.equal(panel.browser, "Browser");
     assert.match(panel.grok, /Grok AI/);
     assert.equal(panel.grokChecked, "true");

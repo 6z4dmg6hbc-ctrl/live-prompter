@@ -28,7 +28,7 @@ Setup is grouped as Session, Ordered, Clues, Listening & speech, and Session act
 
 Under Clues, **Fine-tune Clues** changes how spoken words pull notes. The defaults listen back 18 words, update quickly, and give less weight to earlier speech so a new topic can rise as soon as you say it. **Fast & Focused** applies that same snappy preset. **Reset Clues tuning to defaults** puts those controls back.
 
-Under **Listening & speech**, **Speech engine** can be **Browser** (the phone's dictation) or **Grok AI (`grok-voice-transcribe-2.0`)**. Browser stays the default. Grok AI needs the Vercel app, plus `XAI_API_KEY` on Vercel or an xAI API key saved in Settings. That key stays on this device and is left out of cloud sync and backups. **Language** can be English, Russian, or English + Russian. The screen stays in English. English is the default. Russian notes and Russian speech work when Russian is selected. English + Russian listens in one language at a time and switches between them. iPhone and iPad cannot listen to both languages at the same moment, so a short phrase in the language it is not listening for can be missed until listening switches. The transcript stays.
+Under **Listening & speech**, **Speech engine** can be **Browser** (the phone's dictation) or **Grok AI (`grok-voice-transcribe-2.0`)**. Browser stays the default. Grok AI needs the Vercel app, plus `XAI_API_KEY` on Vercel or an xAI API key saved in Settings. That same saved key also unlocks **Direct xAI API** and **Enable live AI assist**. The key stays on this device and is left out of cloud sync and backups. **Language** can be English, Russian, or English + Russian. The screen stays in English. English is the default. Russian notes and Russian speech work when Russian is selected. English + Russian listens in one language at a time and switches between them. iPhone and iPad cannot listen to both languages at the same moment, so a short phrase in the language it is not listening for can be missed until listening switches. The transcript stays.
 
 1. Type the **goal** and the **audience**. Example: goal "Decide the Riverside outage window", audience "Ops managers".
 2. Under **Ordered material**, tap **Add documents**. Pick the notes from the Files app. iCloud Drive, OneDrive, and Google Drive show up there when those apps are installed.
@@ -43,11 +43,11 @@ Under **Listening & speech**, **Speech engine** can be **Browser** (the phone's 
 Under **AI assistant (Grok)**, **Prep AI mode** chooses how those beats are organized:
 
 - **Grok Bot (default, no API key)** sends a compact job to a Grok Bot webhook. The phone polls until the beats file is ready. No xAI key is required. The job payload includes `includeGuidingQuestions`. When that flag is true, the callback should return `markdown` plus `guidingQuestions`: an array of `{ beatIndex, heading, questions }`.
-- **Direct xAI API (fast, requires XAI_API_KEY)** calls Grok on Vercel. Switch to this whenever `XAI_API_KEY` is added.
+- **Direct xAI API (fast)** calls Grok on Vercel. Switch to this whenever `XAI_API_KEY` is added on Vercel or an xAI API key is saved on this device. Direct xAI prep can return per-beat `guidingQuestions` when **Include AI guiding questions** is on.
 
 If the server does not already have `PROMPTER_WEBHOOK_URL` and `PROMPTER_WEBHOOK_KEY`, Setup shows **Webhook URL** and **Webhook Key**. Those values stay in this browser. When the server is configured, Setup shows **Connected via server**. Open **Settings** to copy the saved Grok Bot webhook URL, or to show and copy the saved webhook key, when you need them on another device or on Vercel.
 
-The status line says whether Grok Bot prep is ready, whether direct xAI is ready, or that the phone is offline. **Clues** stay on the phone with local BM25 keyword search. **Enable live AI assist** stays off by default. Turn it on only when you want meaning-based clues, and it activates whenever `XAI_API_KEY` is added on Vercel. If live AI is off, slow, or unavailable, Clues keeps the local keyword search.
+The status line says whether Grok Bot prep is ready, whether direct xAI is ready, or that the phone is offline. **Clues** stay on the phone with local BM25 keyword search. **Enable live AI assist** stays off by default. Turn it on only when you want meaning-based clues, and it activates whenever `XAI_API_KEY` is added on Vercel or an xAI API key is saved on this device. If live AI is off, slow, or unavailable, Clues keeps the local keyword search.
 
 ## During the meeting
 
@@ -100,7 +100,7 @@ The same static files still work on GitHub Pages and with `python3 scripts/serve
    - `PROMPTER_WEBHOOK_URL` — Grok Bot automation webhook. Used for prep-time beat organizing with no xAI key.
    - `PROMPTER_WEBHOOK_KEY` — bearer key for that webhook. It stays on the server.
    - `BLOB_READ_WRITE_TOKEN` — optional private Vercel Blob token for async prep jobs and Cloud sync. Without it, local and test runs store prep jobs in a temp folder, and Cloud sync reports that it is unavailable.
-   - `XAI_API_KEY` — optional xAI key for Direct xAI API prep, live AI clues, and Grok AI transcription. It stays on the server and is never sent to the browser.
+   - `XAI_API_KEY` — optional xAI key for Direct xAI API prep, live AI clues, and Grok AI transcription. It stays on the server and is never sent to the browser. If it is unset, the Vercel functions accept the trimmed `x-xai-api-key` header from the key saved in Settings on that device.
    - `XAI_MODEL` — optional. The default is `grok-4.3`.
    - `APP_PASSCODE` — optional. When set, `/api/ai/*`, `/api/fetch-page`, `/api/library`, `/api/stt`, and `POST /api/prep-jobs` require the `x-app-passcode` header. Enter the same passcode in Setup.
 3. Deploy. Open the Vercel URL, then add that page to the Home Screen if you want the app window.
