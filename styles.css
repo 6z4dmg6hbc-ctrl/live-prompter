@@ -1041,6 +1041,20 @@ textarea.is-expanded { resize: none; }
   color: var(--clues-label);
 }
 
+.card .ai-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(14, 116, 144, 0.1);
+  color: var(--clues-label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
 .card.figure { border-left-color: #b5812a; }
 .card.figure .kind { background: rgba(181, 129, 42, 0.16); color: #7a4e00; }
 

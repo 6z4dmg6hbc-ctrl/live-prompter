@@ -5,6 +5,7 @@ import {
   botPrepReady,
   candidateChunks,
   createLiveAiGate,
+  mergeSemanticClues,
   documentsFromChunks,
   fetchHealth,
   isStaticPagesHost,
@@ -64,6 +65,12 @@ import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.
 import { extractKeyterms, GROK_MISSING_KEY_MESSAGE, speechEngine } from "./lib/grok-stt.js";
 import { CLUE_FAST_FOCUSED, CLUE_TUNING_DEFAULTS, clueRefreshDelay, clueTuning, loadSettings, saveSettings } from "./lib/settings.js";
 import { slidesFilename, slidesToHtml } from "./lib/slides.js";
+import {
+  attachBeatTriggers,
+  beatTriggersFromBeats,
+  mergeBeatTriggers,
+  normalizeBeatTriggers,
+} from "./lib/triggers.js";
 import { createListener } from "./lib/speech.js";
 import {
   SYNC_DEBOUNCE_MS,
@@ -156,6 +163,7 @@ const state = {
   aiNudge: "",
   aiNudgeHidden: false,
   aiClues: [],
+  semanticMatch: null,
   askedQuestions: new Set(),
   syncTimer: 0,
   syncing: false,
@@ -374,7 +382,14 @@ function renderCard(card) {
     localStorage.setItem("lp.pins", JSON.stringify([...state.pins]));
     renderPanes();
   });
-  head.append(kind, pin);
+  if (card.ai) {
+    const badge = document.createElement("span");
+    badge.className = "ai-badge";
+    badge.textContent = "AI";
+    head.append(kind, badge, pin);
+  } else {
+    head.append(kind, pin);
+  }
   const body = document.createElement("p");
   body.className = "card-text";
   fillHighlighted(body, card.text, card.matches);
@@ -416,6 +431,8 @@ function renderAdvanceSettings() {
   $("clues-own").setAttribute("aria-checked", String(settings.cluesMaterial === "own"));
   $("clues-sources").hidden = settings.cluesMaterial !== "own";
   $("clues-auto").checked = settings.cluesAutoSearch !== false;
+  const useTriggers = $("use-trigger-keywords");
+  if (useTriggers) useTriggers.checked = settings.useTriggerKeywords === true;
   $("clues-focus-said").setAttribute("aria-checked", String(settings.cluesFocus === "said"));
   $("clues-focus-context").setAttribute("aria-checked", String(settings.cluesFocus !== "said"));
   renderClueTuning(settings);
@@ -482,22 +499,53 @@ function applyClueTuningLive() {
 }
 
 function clueSignature(cards) {
-  return (cards || []).map((card) => `${card.id || cardId(card)}:${(card.matches || []).join(",")}`).join("|");
+  return (cards || []).map((card) => `${card.id || cardId(card)}:${card.ai ? "ai" : ""}:${(card.matches || []).join(",")}`).join("|");
 }
 
 const clueIndexCache = createIndexCache();
 
-function clueIndexFor(chunks, settings) {
-  return clueIndexCache.get(chunks, { relatedForms: settings.cluesRelatedForms !== false });
+function currentBeatTriggers() {
+  const settings = loadSettings(localStorage);
+  if (settings.cluesMaterial === "own") {
+    const ids = includedSetIds(state.cluesSetId, state.includedCluesSetIds, state.cluesSets.map((set) => set.id));
+    return mergeBeatTriggers(ids.map((id) => state.cluesSets.find((set) => set.id === id)?.beatTriggers));
+  }
+  const ids = includedSetIds(state.setId, state.includedSetIds, state.sets.map((set) => set.id));
+  return mergeBeatTriggers(ids.map((id) => state.sets.find((set) => set.id === id)?.beatTriggers));
 }
 
-function applyClueResults() {
-  const settings = loadSettings(localStorage);
+let attachedClueChunks = null;
+let attachedClueSource = null;
+let attachedClueTriggerKey = "";
+
+function clueChunksForSearch(settings = loadSettings(localStorage)) {
   const chunks = clueSourceChunks({
     cluesMaterial: settings.cluesMaterial,
     orderedChunks: state.chunks,
     ownChunks: state.cluesChunks,
   });
+  if (settings.useTriggerKeywords !== true) return chunks;
+  const triggers = currentBeatTriggers();
+  const triggerKey = JSON.stringify(triggers);
+  if (attachedClueChunks && attachedClueSource === chunks && attachedClueTriggerKey === triggerKey) {
+    return attachedClueChunks;
+  }
+  attachedClueSource = chunks;
+  attachedClueTriggerKey = triggerKey;
+  attachedClueChunks = attachBeatTriggers(chunks, triggers);
+  return attachedClueChunks;
+}
+
+function clueIndexFor(chunks, settings) {
+  return clueIndexCache.get(chunks, {
+    relatedForms: settings.cluesRelatedForms !== false,
+    useTriggers: settings.useTriggerKeywords === true,
+  });
+}
+
+function applyClueResults() {
+  const settings = loadSettings(localStorage);
+  const chunks = clueChunksForSearch(settings);
   const typed = state.clueQuery.trim();
   if (state.live && !state.listening && !typed) return;
   const incoming = clueResults({
@@ -510,7 +558,16 @@ function applyClueResults() {
     prep: readPrep(),
     tuning: clueTuning(settings),
   });
-  const blended = state.aiClues?.length ? blendAiClues(incoming, state.aiClues, chunks) : incoming;
+  let blended = state.aiClues?.length ? blendAiClues(incoming, state.aiClues, chunks) : incoming;
+  if (settings.semanticClues === true && state.semanticMatch?.clues?.length) {
+    blended = mergeSemanticClues(blended, state.semanticMatch.clues, chunks, {
+      enabled: true,
+      now: Date.now(),
+      receivedAt: state.semanticMatch.receivedAt,
+      transcript: transcriptNow(),
+      previousTranscript: state.semanticMatch.transcript,
+    });
+  }
   state.materialStack = mergeClueStack(state.materialStack, blended, state.pins);
 }
 
@@ -534,13 +591,78 @@ function scheduleLiveAi() {
   runLiveAi(transcript).finally(() => liveAiGate.end());
 }
 
+const semanticAiGate = createLiveAiGate();
+
+function semanticCluesReady() {
+  const settings = loadSettings(localStorage);
+  return Boolean(
+    settings.semanticClues === true &&
+      state.listening &&
+      navigator.onLine !== false &&
+      xaiFeaturesReady(),
+  );
+}
+
+function scheduleSemanticClues() {
+  if (!semanticCluesReady()) {
+    if (loadSettings(localStorage).semanticClues !== true) state.semanticMatch = null;
+    return;
+  }
+  const transcript = transcriptNow();
+  if (!semanticAiGate.shouldRequest(transcript)) return;
+  semanticAiGate.begin(transcript);
+  runSemanticClues(transcript).finally(() => semanticAiGate.end());
+}
+
+async function runSemanticClues(transcript) {
+  const settings = loadSettings(localStorage);
+  if (settings.semanticClues !== true) {
+    state.semanticMatch = null;
+    return;
+  }
+  const chunks = clueChunksForSearch(settings);
+  const ranked = search(clueIndexFor(chunks, settings), transcript, 12, clueTuning(settings)).map((item) => item.chunk);
+  const pool = [];
+  const seen = new Set();
+  for (const chunk of [...ranked, ...chunks]) {
+    if (!chunk?.id || seen.has(chunk.id) || chunk.locator === "unreadable") continue;
+    seen.add(chunk.id);
+    pool.push(chunk);
+    if (pool.length >= 24) break;
+  }
+  try {
+    const result = await postApi(
+      "./api/live-assist",
+      {
+        goal: readPrep().goal,
+        audience: readPrep().audience,
+        language: settings.speechLanguage,
+        semanticClues: true,
+        recentTranscript: transcript.slice(-1200),
+        currentStep: state.steps[state.stepIndex] || null,
+        candidateChunks: candidateChunks(pool, 24),
+      },
+      apiCallOptions({ xai: true }),
+    );
+    if (loadSettings(localStorage).semanticClues !== true) {
+      state.semanticMatch = null;
+      return;
+    }
+    state.semanticMatch = {
+      clues: result.clues || [],
+      receivedAt: Date.now(),
+      transcript,
+    };
+    applyClueResults();
+    renderPanes();
+  } catch {
+    // Local BM25 clues stay on screen if semantic matching is slow or unavailable.
+  }
+}
+
 async function runLiveAi(transcript) {
   const settings = loadSettings(localStorage);
-  const chunks = clueSourceChunks({
-    cluesMaterial: settings.cluesMaterial,
-    orderedChunks: state.chunks,
-    ownChunks: state.cluesChunks,
-  });
+  const chunks = clueChunksForSearch(settings);
   const ranked = search(clueIndexFor(chunks, settings), transcript, 10, clueTuning(settings)).map((item) => item.chunk);
   const pool = ranked.length ? ranked : chunks;
   try {
@@ -597,6 +719,10 @@ function renderPrepAiMode() {
   if (liveNote) liveNote.textContent = liveAiAssistNote({ health: state.aiHealth, xaiApiKey: deviceXaiKey() });
   const liveToggle = $("live-ai-assist");
   if (liveToggle) liveToggle.disabled = !ready;
+  const semanticToggle = $("semantic-clues");
+  if (semanticToggle) semanticToggle.disabled = !ready;
+  const settingsSemantic = $("settings-semantic-clues");
+  if (settingsSemantic) settingsSemantic.disabled = !ready;
   const connected = Boolean(state.aiHealth?.botPrepConfigured);
   const panel = $("bot-webhook-panel");
   const badge = $("bot-webhook-connected");
@@ -623,6 +749,12 @@ function renderAiStatus() {
   if (field) field.hidden = !state.aiHealth?.passcodeRequired;
   const toggle = $("live-ai-assist");
   if (toggle) toggle.checked = loadSettings(localStorage).liveAiAssist === true;
+  const semanticChecked = loadSettings(localStorage).semanticClues === true;
+  if ($("semantic-clues")) $("semantic-clues").checked = semanticChecked;
+  if ($("settings-semantic-clues")) $("settings-semantic-clues").checked = semanticChecked;
+  if ($("settings-use-trigger-keywords")) {
+    $("settings-use-trigger-keywords").checked = loadSettings(localStorage).useTriggerKeywords === true;
+  }
   const pass = $("ai-passcode");
   if (pass && !pass.value) pass.value = readPasscode();
   renderPrepAiMode();
@@ -651,21 +783,25 @@ async function organizeOrderedWithAi() {
   }
   const mode = currentPrepAiMode();
   const includeGuidingQuestions = loadSettings(localStorage).includeGuidingQuestions === true;
+  const includeTriggerKeywords = loadSettings(localStorage).includeTriggerKeywords === true;
   const body = {
     goal: readPrep().goal,
     audience: readPrep().audience,
     language: loadSettings(localStorage).speechLanguage,
     includeGuidingQuestions,
+    includeTriggerKeywords,
     documents,
   };
   try {
     let markdown = "";
     let guidingQuestions = [];
+    let beatTriggers = [];
     if (mode === "xai") {
       if (status) status.textContent = "Organizing notes into speaking beats…";
       const result = await postApi("./api/ai/prep", body, apiCallOptions({ xai: true }));
       markdown = result.markdown;
       guidingQuestions = result.guidingQuestions;
+      beatTriggers = result.beatTriggers || beatTriggersFromBeats(result.beats);
     } else {
       if (!botPrepReady({ health: state.aiHealth, webhookUrl: readWebhookUrl(), webhookKey: readWebhookKey() })) {
         if (status) status.textContent = "Add a Grok Bot webhook URL and key, or set them on Vercel.";
@@ -680,10 +816,13 @@ async function organizeOrderedWithAi() {
       const done = await pollPrepJob(started.jobId, started.readToken, apiCallOptions());
       markdown = done.markdown;
       guidingQuestions = done.guidingQuestions;
+      beatTriggers = done.beatTriggers;
     }
     await ingestBytes(state.db, state.setId, "AI organized beats.md", new TextEncoder().encode(markdown));
     const nextQuestions = normalizeGuidingQuestions(guidingQuestions);
     if (includeGuidingQuestions && nextQuestions.length) await saveGuidingQuestions(nextQuestions);
+    const nextTriggers = normalizeBeatTriggers(beatTriggers);
+    if (includeTriggerKeywords && nextTriggers.length) await saveBeatTriggers(nextTriggers);
     noteLibraryChanged();
     await reload();
     if (status) {
@@ -997,6 +1136,15 @@ async function saveGuidingQuestions(questions) {
   const set = state.sets.find((item) => item.id === state.setId);
   if (!set || !state.db) return;
   const record = { ...set, guidingQuestions: normalizeGuidingQuestions(questions) };
+  await putSet(state.db, record);
+  await refreshSetLists();
+  noteLibraryChanged();
+}
+
+async function saveBeatTriggers(triggers) {
+  const set = state.sets.find((item) => item.id === state.setId);
+  if (!set || !state.db) return;
+  const record = { ...set, beatTriggers: normalizeBeatTriggers(triggers) };
   await putSet(state.db, record);
   await refreshSetLists();
   noteLibraryChanged();
@@ -1471,6 +1619,7 @@ function refresh() {
   renderPanes();
   saveSessionSoon();
   scheduleLiveAi();
+  scheduleSemanticClues();
 }
 
 let wakeLock = null;
@@ -1514,6 +1663,7 @@ const listener = createListener({
     if (followTalk()) renderPanes();
     scheduleClueSearch(clueRefreshDelay(loadSettings(localStorage).cluesUpdateSpeed, { final: true }));
     scheduleLiveAi();
+    scheduleSemanticClues();
   },
   onInterim(text) {
     state.interim = text || "";
@@ -1606,6 +1756,12 @@ function applySettingsToForm() {
   renderSpeechEngine(settings);
   const guiding = $("include-guiding-questions");
   if (guiding) guiding.checked = settings.includeGuidingQuestions === true;
+  const triggers = $("include-trigger-keywords");
+  if (triggers) triggers.checked = settings.includeTriggerKeywords === true;
+  if ($("use-trigger-keywords")) $("use-trigger-keywords").checked = settings.useTriggerKeywords === true;
+  if ($("settings-use-trigger-keywords")) $("settings-use-trigger-keywords").checked = settings.useTriggerKeywords === true;
+  if ($("semantic-clues")) $("semantic-clues").checked = settings.semanticClues === true;
+  if ($("settings-semantic-clues")) $("settings-semantic-clues").checked = settings.semanticClues === true;
 }
 
 function syncListeningState() {
@@ -2230,6 +2386,7 @@ $("new-session").addEventListener("click", async () => {
   state.orderedClock = 0;
   state.materialStack = [];
   state.aiClues = [];
+  state.semanticMatch = null;
   state.aiNudge = "";
   state.aiNudgeHidden = false;
   state.clueQuery = "";
@@ -2512,6 +2669,42 @@ for (const id of ["stt-base-url", "stt-key", "stt-model"]) {
 
 $("include-guiding-questions")?.addEventListener("change", () => {
   saveSettings(localStorage, { includeGuidingQuestions: $("include-guiding-questions").checked });
+});
+
+$("include-trigger-keywords")?.addEventListener("change", () => {
+  saveSettings(localStorage, { includeTriggerKeywords: $("include-trigger-keywords").checked });
+});
+
+function saveUseTriggerKeywords(checked) {
+  saveSettings(localStorage, { useTriggerKeywords: checked === true });
+  applyClueTuningLive();
+}
+
+$("use-trigger-keywords")?.addEventListener("change", () => {
+  saveUseTriggerKeywords($("use-trigger-keywords").checked);
+  if ($("settings-use-trigger-keywords")) $("settings-use-trigger-keywords").checked = $("use-trigger-keywords").checked;
+});
+
+$("settings-use-trigger-keywords")?.addEventListener("change", () => {
+  saveUseTriggerKeywords($("settings-use-trigger-keywords").checked);
+  if ($("use-trigger-keywords")) $("use-trigger-keywords").checked = $("settings-use-trigger-keywords").checked;
+});
+
+function saveSemanticClues(checked) {
+  saveSettings(localStorage, { semanticClues: checked === true });
+  if (checked !== true) state.semanticMatch = null;
+  applyClueResults();
+  renderPanes();
+}
+
+$("semantic-clues")?.addEventListener("change", () => {
+  saveSemanticClues($("semantic-clues").checked);
+  if ($("settings-semantic-clues")) $("settings-semantic-clues").checked = $("semantic-clues").checked;
+});
+
+$("settings-semantic-clues")?.addEventListener("change", () => {
+  saveSemanticClues($("settings-semantic-clues").checked);
+  if ($("semantic-clues")) $("semantic-clues").checked = $("settings-semantic-clues").checked;
 });
 
 $("speech-lang-en").addEventListener("click", () => chooseSpeechLanguage("en"));
