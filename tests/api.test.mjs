@@ -4,6 +4,7 @@ import health from "../api/health.js";
 import fetchPage from "../api/fetch-page.js";
 import prep from "../api/ai/prep.js";
 import clues from "../api/ai/clues.js";
+import stt from "../api/stt.js";
 import { handleClues, handleFetchPage, handleHealth, handlePrep } from "../lib/server/handlers.js";
 import { assertPublicUrl, hostnameBlocked, isPrivateIp } from "../lib/server/ssrf.js";
 
@@ -27,7 +28,7 @@ function invoke(route, req) {
 }
 
 test("api routes export Vercel Web Fetch handlers", async () => {
-  for (const route of [health, fetchPage, prep, clues]) {
+  for (const route of [health, fetchPage, prep, clues, stt]) {
     assert.equal(typeof route.fetch, "function");
     assert.equal(typeof route, "object");
   }

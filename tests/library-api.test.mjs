@@ -153,6 +153,7 @@ test("PUT /api/library strips device-local secrets before storing", async () => 
     preferences: {
       speechLanguage: "ru",
       sttApiKey: "nested-stt-secret",
+      xaiApiKey: "nested-xai-secret",
       webhookKey: "nested-webhook-secret",
       passcode: "nested-pass",
       aiPasscode: "ai-pass",
@@ -173,12 +174,13 @@ test("PUT /api/library strips device-local secrets before storing", async () => 
   );
   assert.equal(saved.status, 200);
   const stored = JSON.stringify(store.snapshot());
-  assert.doesNotMatch(stored, /stt-secret-should-not-store|webhook-secret-should-not-store|talk-pass|nested-stt-secret|nested-webhook-secret|nested-pass|ai-pass|meta-secret|meta-webhook|meta-pass/);
+  assert.doesNotMatch(stored, /stt-secret-should-not-store|webhook-secret-should-not-store|talk-pass|nested-stt-secret|nested-xai-secret|nested-webhook-secret|nested-pass|ai-pass|meta-secret|meta-webhook|meta-pass/);
   assert.equal(store.snapshot().snapshot.preferences.speechLanguage, "ru");
   assert.equal(store.snapshot().snapshot.metadata.prep.goal, "Keep this goal");
   const stripped = stripSnapshotSecrets(snapshot);
   assert.equal(stripped.sttApiKey, undefined);
   assert.equal(stripped.preferences.sttApiKey, undefined);
+  assert.equal(stripped.preferences.xaiApiKey, undefined);
   assert.equal(stripped.preferences.speechLanguage, "ru");
 });
 

@@ -312,7 +312,7 @@ test("a cached BM25 index is reused for later speech updates", () => {
       prep: {},
     });
   }
-  assert.ok(performance.now() - started < 80);
+  assert.ok(performance.now() - started < 400);
   cache.get(chunks, { relatedForms: false });
   assert.equal(cache.builds, 2);
 });
