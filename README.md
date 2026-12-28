@@ -28,7 +28,7 @@ Setup is grouped as Session, Ordered, Clues, Listening & speech, and Session act
 
 Under Clues, **Fine-tune Clues** changes how spoken words pull notes. The defaults listen back 18 words, update quickly, and give less weight to earlier speech so a new topic can rise as soon as you say it. **Fast & Focused** applies that same snappy preset. **Reset Clues tuning to defaults** puts those controls back.
 
-Under **Listening & speech**, **Language** can be English, Russian, or English + Russian. The screen stays in English. English is the default. Russian notes and Russian speech work when Russian is selected. English + Russian listens in one language at a time and switches between them. iPhone and iPad cannot listen to both languages at the same moment, so a short phrase in the language it is not listening for can be missed until listening switches. The transcript stays.
+Under **Listening & speech**, **Speech engine** can be **Browser** (the phone's dictation) or **Grok AI (`grok-voice-transcribe-2.0`)**. Browser stays the default. Grok AI needs the Vercel app, plus `XAI_API_KEY` on Vercel or an xAI API key saved in Settings. That key stays on this device and is left out of cloud sync and backups. **Language** can be English, Russian, or English + Russian. The screen stays in English. English is the default. Russian notes and Russian speech work when Russian is selected. English + Russian listens in one language at a time and switches between them. iPhone and iPad cannot listen to both languages at the same moment, so a short phrase in the language it is not listening for can be missed until listening switches. The transcript stays.
 
 1. Type the **goal** and the **audience**. Example: goal "Decide the Riverside outage window", audience "Ops managers".
 2. Under **Ordered material**, tap **Add documents**. Pick the notes from the Files app. iCloud Drive, OneDrive, and Google Drive show up there when those apps are installed.
@@ -83,7 +83,7 @@ Tap **Export complete slides** to save the whole Ordered deck, including points 
 
 **Export library backup** saves every Ordered and Clues set, with the documents and library details, as a JSON file. **Import backup** loads that file, adds sets the phone does not already have, skips a document that is already in the matching set, and reports what was restored. Import does not delete unrelated sets.
 
-On the Vercel app, **Settings** includes **Cloud sync**. The status line shows whether the library is synced, syncing, saved locally while offline, or unavailable. **Sync now** runs a sync immediately. Sync keeps working from the notes already on the phone, then copies library changes in the background. Device-only secrets such as the transcription key, webhook key, and passcode stay on that device.
+On the Vercel app, **Settings** includes **Cloud sync**. The status line shows whether the library is synced, syncing, saved locally while offline, or unavailable. **Sync now** runs a sync immediately. Sync keeps working from the notes already on the phone, then copies library changes in the background. Device-only secrets such as the transcription key, xAI API key, webhook key, and passcode stay on that device.
 
 **Start a fresh session** stops listening, clears the transcript, cards, goal, audience, and unsaved paste boxes, and returns Ordered to the first point. Saved sets and documents stay. The status line says **Started a fresh session.**
 
@@ -100,9 +100,9 @@ The same static files still work on GitHub Pages and with `python3 scripts/serve
    - `PROMPTER_WEBHOOK_URL` — Grok Bot automation webhook. Used for prep-time beat organizing with no xAI key.
    - `PROMPTER_WEBHOOK_KEY` — bearer key for that webhook. It stays on the server.
    - `BLOB_READ_WRITE_TOKEN` — optional private Vercel Blob token for async prep jobs and Cloud sync. Without it, local and test runs store prep jobs in a temp folder, and Cloud sync reports that it is unavailable.
-   - `XAI_API_KEY` — optional xAI key for Direct xAI API prep and live AI clues. It stays on the server and is never sent to the browser.
+   - `XAI_API_KEY` — optional xAI key for Direct xAI API prep, live AI clues, and Grok AI transcription. It stays on the server and is never sent to the browser.
    - `XAI_MODEL` — optional. The default is `grok-4.3`.
-   - `APP_PASSCODE` — optional. When set, `/api/ai/*`, `/api/fetch-page`, `/api/library`, and `POST /api/prep-jobs` require the `x-app-passcode` header. Enter the same passcode in Setup.
+   - `APP_PASSCODE` — optional. When set, `/api/ai/*`, `/api/fetch-page`, `/api/library`, `/api/stt`, and `POST /api/prep-jobs` require the `x-app-passcode` header. Enter the same passcode in Setup.
 3. Deploy. Open the Vercel URL, then add that page to the Home Screen if you want the app window.
 
 `GET /api/health` reports whether the xAI key, Grok Bot webhook, Blob token, and passcode are configured. The Grok key and webhook key are not stored in this repo.

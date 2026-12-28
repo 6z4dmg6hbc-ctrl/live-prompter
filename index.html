@@ -46,7 +46,7 @@
         <section class="setup-group" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Settings</h2>
           <p class="hint">Pull the latest Live Prompter and reload. Saved sets, notes, and settings stay on this device.</p>
-          <p id="app-version" class="app-version">v24</p>
+          <p id="app-version" class="app-version">v25</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="update-app">Update app</button>
             <button type="button" class="secondary" id="settings-speech">Listening &amp; speech</button>
@@ -60,6 +60,24 @@
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="sync-now">Sync now</button>
           </div>
+        </section>
+        <section class="setup-group" aria-labelledby="settings-speech-engine-heading">
+          <h2 id="settings-speech-engine-heading">Speech</h2>
+          <p class="hint">Browser uses the phone's dictation. Grok AI sends short WAV clips to grok-voice-transcribe-2.0. The xAI API key stays on this device.</p>
+          <p class="eyebrow">Speech engine</p>
+          <div class="advance-choice speech-engine" role="radiogroup" aria-label="Speech engine">
+            <button type="button" id="settings-speech-engine-browser" role="radio" aria-checked="true">Browser</button>
+            <button type="button" id="settings-speech-engine-grok" role="radio" aria-checked="false">Grok AI (grok-voice-transcribe-2.0)</button>
+          </div>
+          <label class="field">
+            <span>xAI API key</span>
+            <input id="settings-xai-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Optional if Vercel already has XAI_API_KEY">
+          </label>
+          <div class="webhook-actions">
+            <button type="button" class="secondary" id="settings-xai-key-toggle">Show</button>
+            <button type="button" class="secondary" id="settings-xai-key-copy" disabled>Copy</button>
+          </div>
+          <p id="settings-xai-key-status" class="status" role="status"></p>
         </section>
         <section class="setup-group" aria-labelledby="settings-webhook-heading">
           <h2 id="settings-webhook-heading">Grok Bot webhook</h2>
@@ -328,6 +346,21 @@
             <button type="button" id="speech-lang-both" role="radio" aria-checked="false">English + Russian</button>
           </div>
           <p id="speech-lang-note" class="hint" hidden>iPhone and iPad listen in one language at a time. English + Russian switches between English and Russian and keeps what you already said. A short phrase in the other language can be missed until listening switches.</p>
+          <p class="eyebrow">Speech engine</p>
+          <div class="advance-choice speech-engine" role="radiogroup" aria-label="Speech engine">
+            <button type="button" id="speech-engine-browser" role="radio" aria-checked="true">Browser</button>
+            <button type="button" id="speech-engine-grok" role="radio" aria-checked="false">Grok AI (grok-voice-transcribe-2.0)</button>
+          </div>
+          <p id="speech-engine-note" class="hint">Browser uses the phone's dictation. Grok AI captures 16 kHz WAV clips and transcribes them with grok-voice-transcribe-2.0.</p>
+          <label class="field">
+            <span>xAI API key</span>
+            <input id="xai-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Optional if Vercel already has XAI_API_KEY">
+          </label>
+          <div class="webhook-actions">
+            <button type="button" class="secondary" id="xai-key-toggle">Show</button>
+            <button type="button" class="secondary" id="xai-key-copy" disabled>Copy</button>
+          </div>
+          <p id="xai-key-status" class="status" role="status"></p>
           <p class="hint">Live captions use the phone's dictation. These fields are only for clip transcription when captions are unavailable. The key stays on this device.</p>
           <div class="card-form">
             <label class="field">

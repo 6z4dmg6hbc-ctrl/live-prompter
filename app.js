@@ -58,6 +58,7 @@ import {
   tickOrderedTimer,
 } from "./lib/sequence.js";
 import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.js";
+import { extractKeyterms, GROK_MISSING_KEY_MESSAGE, speechEngine } from "./lib/grok-stt.js";
 import { CLUE_FAST_FOCUSED, CLUE_TUNING_DEFAULTS, clueRefreshDelay, clueTuning, loadSettings, saveSettings } from "./lib/settings.js";
 import { slidesFilename, slidesToHtml } from "./lib/slides.js";
 import { createListener } from "./lib/speech.js";
@@ -273,6 +274,7 @@ function renderChrome() {
     idle: "Not listening",
     captions: "Live captions",
     recorder: "Cloud transcription",
+    grok: "Grok AI transcription",
     "needs-transcription": "Needs a transcription address",
   };
   $("listen-mode").textContent = listeningOff ? "Listening off" : (labels[state.mode] || "Not listening");
@@ -433,7 +435,14 @@ function renderSpeechLanguage(settings = loadSettings(localStorage)) {
   $("speech-lang-en").setAttribute("aria-checked", String(language === "en"));
   $("speech-lang-ru").setAttribute("aria-checked", String(language === "ru"));
   $("speech-lang-both").setAttribute("aria-checked", String(language === "both"));
-  $("speech-lang-note").hidden = language !== "both";
+  const grok = speechEngine(settings.speechEngine) === "grok";
+  $("speech-lang-note").hidden = language !== "both" || grok;
+  const grokNote = $("speech-engine-note");
+  if (grokNote && grok && language === "both") {
+    grokNote.textContent = "Grok AI auto-detects English and Russian and can follow a mid-speech switch. Leave the language on English + Russian so the model is not locked to one language.";
+  } else if (grokNote) {
+    grokNote.textContent = "Browser uses the phone's dictation. Grok AI captures 16 kHz WAV clips and transcribes them with grok-voice-transcribe-2.0.";
+  }
 }
 
 function applyCollapsedSections(settings = loadSettings(localStorage)) {
@@ -593,6 +602,7 @@ function renderAiStatus() {
   const pass = $("ai-passcode");
   if (pass && !pass.value) pass.value = readPasscode();
   renderPrepAiMode();
+  renderSpeechEngine();
 }
 
 async function refreshAiStatus() {
@@ -1448,8 +1458,26 @@ async function acquireWake() {
   }
 }
 
+function activeSpeechChunks() {
+  const settings = loadSettings(localStorage);
+  const clues = clueSourceChunks({
+    cluesMaterial: settings.cluesMaterial,
+    orderedChunks: state.chunks,
+    ownChunks: state.cluesChunks,
+  });
+  return [...(state.chunks || []), ...(clues || [])];
+}
+
+function stopGrokIfNeeded() {
+  if (speechEngine(loadSettings(localStorage).speechEngine) !== "grok") return;
+  if (listener.listening || state.listening) stopListening();
+}
+
 const listener = createListener({
   getSettings: () => loadSettings(localStorage),
+  getKeyterms: () => extractKeyterms(activeSpeechChunks()),
+  getPasscode: () => readPasscode(),
+  hostname: () => apiHostname(),
   onFinal(text) {
     const clean = String(text || "").trim();
     if (!clean || state.finalText.endsWith(clean)) return;
@@ -1500,9 +1528,48 @@ const listener = createListener({
       state.listening = false;
       state.offlineNotice = true;
       setStatus("");
+    } else if (code) {
+      setStatus(code);
     }
   },
 });
+
+function xaiKeyStatusText(settings = loadSettings(localStorage)) {
+  if (state.aiHealth?.aiConfigured) {
+    return "Vercel already has XAI_API_KEY. You can leave this blank, or enter a key to use on this device.";
+  }
+  if (settings.xaiApiKey) return "This device will send the saved xAI API key with Grok transcription requests.";
+  if (speechEngine(settings.speechEngine) === "grok") return GROK_MISSING_KEY_MESSAGE;
+  return "The xAI API key stays on this device and is never included in cloud sync or backups.";
+}
+
+function fillSecretField(id, value) {
+  const field = $(id);
+  if (!field) return;
+  field.value = value || "";
+  if (field.type !== "text") field.type = "password";
+}
+
+function renderSpeechEngine(settings = loadSettings(localStorage)) {
+  const engine = speechEngine(settings.speechEngine);
+  for (const id of ["speech-engine-browser", "settings-speech-engine-browser"]) {
+    $(id)?.setAttribute("aria-checked", String(engine === "browser"));
+  }
+  for (const id of ["speech-engine-grok", "settings-speech-engine-grok"]) {
+    $(id)?.setAttribute("aria-checked", String(engine === "grok"));
+  }
+  fillSecretField("xai-key", settings.xaiApiKey);
+  fillSecretField("settings-xai-key", settings.xaiApiKey);
+  const setupToggle = $("xai-key-toggle");
+  const settingsToggle = $("settings-xai-key-toggle");
+  if (setupToggle) setupToggle.textContent = $("xai-key")?.type === "text" ? "Hide" : "Show";
+  if (settingsToggle) settingsToggle.textContent = $("settings-xai-key")?.type === "text" ? "Hide" : "Show";
+  setCopyEnabled($("xai-key-copy"), settings.xaiApiKey);
+  setCopyEnabled($("settings-xai-key-copy"), settings.xaiApiKey);
+  const status = xaiKeyStatusText(settings);
+  if ($("xai-key-status")) $("xai-key-status").textContent = status;
+  if ($("settings-xai-key-status")) $("settings-xai-key-status").textContent = status;
+}
 
 function applySettingsToForm() {
   const settings = loadSettings(localStorage);
@@ -1510,6 +1577,7 @@ function applySettingsToForm() {
   $("stt-key").value = settings.sttApiKey;
   $("stt-model").value = settings.sttModel;
   renderSpeechLanguage(settings);
+  renderSpeechEngine(settings);
   const guiding = $("include-guiding-questions");
   if (guiding) guiding.checked = settings.includeGuidingQuestions === true;
 }
@@ -1525,6 +1593,26 @@ function chooseSpeechLanguage(language) {
   listener.syncLanguage();
   syncListeningState();
   renderChrome();
+}
+
+function chooseSpeechEngine(engine) {
+  saveSettings(localStorage, { speechEngine: engine });
+  renderSpeechEngine();
+  if (listener.listening) stopListening();
+}
+
+function saveXaiApiKey(value) {
+  saveSettings(localStorage, { xaiApiKey: String(value || "") });
+  renderSpeechEngine();
+}
+
+function toggleSecretField(inputId, toggleId) {
+  const field = $(inputId);
+  const toggle = $(toggleId);
+  if (!field || !toggle) return;
+  const show = field.type !== "text";
+  field.type = show ? "text" : "password";
+  toggle.textContent = show ? "Hide" : "Show";
 }
 
 function collectSettings() {
@@ -1694,6 +1782,20 @@ function enterLive() {
 
 function startListening() {
   enterLive();
+  const settings = loadSettings(localStorage);
+  if (speechEngine(settings.speechEngine) === "grok") {
+    if (isOffline()) {
+      state.offlineNotice = true;
+      setStatus("Grok AI transcription needs an internet connection. Switch Speech engine to Browser to use the phone's dictation offline.");
+      renderChrome();
+      return;
+    }
+    if (!settings.xaiApiKey && !state.aiHealth?.aiConfigured && isStaticPagesHost(apiHostname())) {
+      setStatus(`Grok AI transcription needs the live Vercel app at ${LIVE_APP_URL}. This GitHub Pages copy cannot run /api/stt. Open ${LIVE_APP_URL} and add that page to the Home Screen.`);
+      renderChrome();
+      return;
+    }
+  }
   state.offlineNotice = isOffline();
   const mode = listener.start({ force: true });
   state.mode = mode;
@@ -2316,10 +2418,12 @@ async function runCloudSync({ force = false } = {}) {
 }
 
 function openSettingsPanel() {
+  stopGrokIfNeeded();
   state.settingsOpen = true;
   $("app-version").textContent = APP_VERSION;
   $("update-status").textContent = "";
   renderSettingsWebhook();
+  renderSpeechEngine();
   renderCloudSyncStatus();
   syncListeningState();
   renderChrome();
@@ -2386,10 +2490,29 @@ $("include-guiding-questions")?.addEventListener("change", () => {
 $("speech-lang-en").addEventListener("click", () => chooseSpeechLanguage("en"));
 $("speech-lang-ru").addEventListener("click", () => chooseSpeechLanguage("ru"));
 $("speech-lang-both").addEventListener("click", () => chooseSpeechLanguage("both"));
+$("speech-engine-browser")?.addEventListener("click", () => chooseSpeechEngine("browser"));
+$("speech-engine-grok")?.addEventListener("click", () => chooseSpeechEngine("grok"));
+$("settings-speech-engine-browser")?.addEventListener("click", () => chooseSpeechEngine("browser"));
+$("settings-speech-engine-grok")?.addEventListener("click", () => chooseSpeechEngine("grok"));
+
+for (const id of ["xai-key", "settings-xai-key"]) {
+  $(id)?.addEventListener("input", () => saveXaiApiKey($(id).value));
+  $(id)?.addEventListener("change", () => saveXaiApiKey($(id).value));
+}
+$("xai-key-toggle")?.addEventListener("click", () => toggleSecretField("xai-key", "xai-key-toggle"));
+$("settings-xai-key-toggle")?.addEventListener("click", () => toggleSecretField("settings-xai-key", "settings-xai-key-toggle"));
+$("xai-key-copy")?.addEventListener("click", () => {
+  copyWebhookValue($("xai-key-copy"), $("xai-key")?.value || loadSettings(localStorage).xaiApiKey);
+});
+$("settings-xai-key-copy")?.addEventListener("click", () => {
+  copyWebhookValue($("settings-xai-key-copy"), $("settings-xai-key")?.value || loadSettings(localStorage).xaiApiKey);
+});
 
 $("open-setup").addEventListener("click", () => {
+  stopGrokIfNeeded();
   state.settingsOpen = false;
   state.setupOpen = true;
+  applySettingsToForm();
   syncListeningState();
   renderChrome();
 });

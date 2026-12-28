@@ -87,13 +87,13 @@ async function dragDivider(page, selector, deltaX) {
   await page.mouse.up();
 }
 
-test("the v24 shell adds optional full screen and pane splitters", () => {
+test("the v25 shell adds optional full screen and pane splitters", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-  assert.match(html, /v24/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v24"/);
+  assert.match(html, /v25/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v25"/);
   assert.match(sw, /lib\/layout\.js/);
   assert.match(html, /id="toggle-fullscreen"/);
   assert.match(html, /Full screen/);
