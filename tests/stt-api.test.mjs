@@ -90,26 +90,18 @@ test("POST /api/stt uses the Vercel env key before a device header", async () =>
   assert.equal(form.get("format"), "true");
 });
 
-test("POST /api/stt accepts a device xAI key when Vercel has none", async () => {
+test("POST /api/stt ignores a device xAI key when Vercel has none", async () => {
   const result = await read(
     await handleStt(
       request("https://prompter.example/api/stt", {
         apiKey: "header-key-not-real",
         body: { audioBase64: wavBase64(), language: "both" },
       }),
-      {
-        env: {},
-        fetchImpl: async (_url, init) => {
-          assert.equal(init.headers.Authorization, "Bearer header-key-not-real");
-          assert.equal(init.body.get("language"), null);
-          assert.equal(init.body.get("format"), null);
-          return new Response(JSON.stringify({ text: "hello" }), { status: 200 });
-        },
-      },
+      { env: {} },
     ),
   );
-  assert.equal(result.status, 200);
-  assert.equal(result.body.text, "hello");
+  assert.equal(result.status, 400);
+  assert.equal(result.body.error, MISSING_XAI_KEY_ERROR);
 });
 
 test("POST /api/stt asks for a key, honors the passcode, and maps xAI errors", async () => {
@@ -140,7 +132,7 @@ test("POST /api/stt asks for a key, honors the passcode, and maps xAI errors", a
     ),
   );
   assert.equal(unauthorized.status, 401);
-  assert.match(unauthorized.body.error, /xAI API key was rejected/);
+  assert.match(unauthorized.body.error, /server xAI API key was rejected/);
 
   const busy = await read(
     await handleStt(

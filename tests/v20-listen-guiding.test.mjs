@@ -192,7 +192,7 @@ test("the shell is v26 and Setup offers Include AI guiding questions for Clues",
   assert.match(html, /Include AI guiding questions/);
   assert.match(html, /right side of Clues/);
   assert.doesNotMatch(html, /right side of Ordered and Clues/);
-  assert.match(html, /v27/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v27"/);
+  assert.match(html, /v28/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
   assert.match(sw, /lib\/guiding\.js/);
 });

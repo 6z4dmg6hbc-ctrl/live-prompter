@@ -13,7 +13,7 @@ test("settings live in one localStorage value and keep Clues material choice", (
   assert.equal(loadSettings(storage).liveAiAssist, false);
   assert.equal(loadSettings(storage).prepAiMode, "bot");
   assert.equal(loadSettings(storage).speechEngine, "browser");
-  assert.equal(loadSettings(storage).xaiApiKey, "");
+  assert.equal(loadSettings(storage).xaiApiKey, undefined);
   assert.equal(loadSettings(storage).apiKey, undefined);
   saveSettings(storage, { cluesAutoSearch: false, cluesFocus: "said", cluesMaterial: "own" });
   assert.equal(loadSettings(storage).cluesAutoSearch, false);

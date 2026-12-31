@@ -116,8 +116,8 @@ test("the v27 shell adds toggleable semantic Clues and synonym triggers", () => 
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  assert.match(html, /v27/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v27"/);
+  assert.match(html, /v28/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
   assert.match(html, /id="include-trigger-keywords"/);
   assert.match(html, /Include synonym/);
   assert.match(html, /id="settings-semantic-clues"/);
@@ -393,9 +393,9 @@ test("POST /api/live-assist returns semantic clue matches with v26 xAI auth", as
         },
       }),
       {
-        env,
+        env: { ...env, XAI_API_KEY: "env-key-not-real" },
         fetchImpl: async (_url, options) => {
-          assert.equal(options.headers.Authorization, "Bearer device-key-not-real");
+          assert.equal(options.headers.Authorization, "Bearer env-key-not-real");
           system = JSON.parse(options.body).messages[0].content;
           return grokJson({
             clues: [{ id: "c1", excerpt: "spare transformer lead time is 16 months" }],
@@ -545,13 +545,12 @@ test("library backup and cloud merge keep beat triggers with the Ordered set", a
   assert.equal(merged.sets[0].beatTriggers[0].triggers[0], "cloud trigger");
 });
 
-test("live-assist client sends the device xAI key", async () => {
+test("live-assist client does not send a device xAI key", async () => {
   const calls = [];
   await postApi(
     "./api/live-assist",
     { semanticClues: true, candidateChunks: [{ id: "c1", text: "lead time" }] },
     {
-      xaiApiKey: "device-key-not-real",
       fetchImpl: async (url, options) => {
         calls.push({ url, headers: options.headers });
         return new Response(JSON.stringify({ ok: true, clues: [] }), {
@@ -562,7 +561,7 @@ test("live-assist client sends the device xAI key", async () => {
     },
   );
   assert.equal(calls[0].url, "./api/live-assist");
-  assert.equal(calls[0].headers["x-xai-api-key"], "device-key-not-real");
+  assert.equal(calls[0].headers["x-xai-api-key"], undefined);
 });
 
 test("Prep and Settings expose the new Clues toggles on iPhone and iPad", async () => {
@@ -587,10 +586,17 @@ test("Prep and Settings expose the new Clues toggles on iPhone and iPad", async 
     assert.equal(storedPrep.includeTriggerKeywords, true);
     await iphone.page.screenshot({ path: path.join(shots, "v27-iphone-prep-triggers.png"), fullPage: true });
 
+    await iphone.page.route("**/api/health", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, aiConfigured: true, botPrepConfigured: false, blobConfigured: false, passcodeRequired: false }),
+      }),
+    );
+    await iphone.page.reload({ waitUntil: "domcontentloaded" });
+    await iphone.page.waitForFunction(() => window.__prompter && window.__prompter.ready);
     await iphone.page.click("#open-settings");
     await iphone.page.waitForFunction(() => document.querySelector("#settings-panel")?.hidden === false);
-    await iphone.page.fill("#settings-xai-key", "device-key-not-real");
-    await iphone.page.locator("#settings-xai-key").dispatchEvent("change");
     const semantic = iphone.page.locator("#settings-semantic-clues");
     const useTriggers = iphone.page.locator("#settings-use-trigger-keywords");
     await semantic.scrollIntoViewIfNeeded();
@@ -602,15 +608,22 @@ test("Prep and Settings expose the new Clues toggles on iPhone and iPad", async 
     assert.equal(storedSettings.semanticClues, true);
     assert.equal(storedSettings.useTriggerKeywords, true);
     const version = await iphone.page.locator("#app-version").textContent();
-    assert.equal(version, "v27");
+    assert.equal(version, "v28");
     await iphone.page.screenshot({ path: path.join(shots, "v27-iphone-settings-toggles.png"), fullPage: true });
     await iphone.context.close();
 
     const ipad = await openApp(browser, "iPad Pro 11");
+    await ipad.page.route("**/api/health", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, aiConfigured: true, botPrepConfigured: false, blobConfigured: false, passcodeRequired: false }),
+      }),
+    );
+    await ipad.page.reload({ waitUntil: "domcontentloaded" });
+    await ipad.page.waitForFunction(() => window.__prompter && window.__prompter.ready);
     await ipad.page.click("#open-settings");
     await ipad.page.waitForFunction(() => document.querySelector("#settings-panel")?.hidden === false);
-    await ipad.page.fill("#settings-xai-key", "device-key-not-real");
-    await ipad.page.locator("#settings-xai-key").dispatchEvent("change");
     assert.equal(await ipad.page.locator("#settings-semantic-clues").isChecked(), false);
     await ipad.page.locator("#settings-semantic-clues").check();
     await ipad.page.screenshot({ path: path.join(shots, "v27-ipad-settings-toggles.png"), fullPage: true });

@@ -99,7 +99,7 @@ test("service worker precaches the shell and never caches API calls", () => {
   assert.match(app, /wakeLock/);
   assert.match(app, /navigator\.share/);
   assert.doesNotMatch(html, /(?:href|src)="\//);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v27"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
   assert.match(sw, /SKIP_WAITING/);
   assert.match(html, /id="settings-panel"/);
   assert.match(html, /id="update-app"/);
@@ -119,7 +119,8 @@ test("service worker precaches the shell and never caches API calls", () => {
   assert.match(html, /Direct xAI API/);
   assert.match(html, /id="prep-ai-xai-note"/);
   assert.doesNotMatch(html, /id="live-ai-assist"[^>]*checked/);
-  assert.match(html, /XAI_API_KEY/);
+  assert.doesNotMatch(html, /id="xai-key"/);
+  assert.doesNotMatch(html, /id="settings-xai-key"/);
   assert.match(html, /AI organize into beats/);
   const aiClient = readFileSync(new URL("../lib/ai.js", import.meta.url), "utf8");
   assert.match(aiClient, /api\/prep-jobs/);
