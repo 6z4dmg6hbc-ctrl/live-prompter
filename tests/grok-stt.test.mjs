@@ -97,13 +97,12 @@ test("Grok helpers keep browser as the default engine and omit language for both
   assert.match(grokFailureMessage({ online: false }), /Browser/);
 });
 
-test("client STT posts JSON to /api/stt and sends the device key header", async () => {
+test("client STT posts JSON to /api/stt without a device key header", async () => {
   const calls = [];
   const result = await transcribeGrokChunk({
     audioBase64: "UklGRg==",
     language: "en",
     keyterms: ["Riverside"],
-    apiKey: "device-key-not-real",
     hostname: "live-prompter-sandy.vercel.app",
     online: true,
     fetchImpl: async (url, init) => {
@@ -113,19 +112,18 @@ test("client STT posts JSON to /api/stt and sends the device key header", async 
   });
   assert.equal(result.text, "hello there");
   assert.equal(calls[0].url, "./api/stt");
-  assert.equal(calls[0].init.headers["x-xai-api-key"], "device-key-not-real");
+  assert.equal(calls[0].init.headers["x-xai-api-key"], undefined);
   const body = JSON.parse(calls[0].init.body);
   assert.equal(body.language, "en");
   assert.deepEqual(body.keyterms, ["Riverside"]);
 });
 
-test("settings persist speechEngine and xaiApiKey, and sync strips the key", () => {
+test("settings persist speechEngine and do not keep a device xAI key", () => {
   const storage = memoryStorage();
   assert.equal(loadSettings(storage).speechEngine, "browser");
-  assert.equal(loadSettings(storage).xaiApiKey, "");
   saveSettings(storage, { speechEngine: "grok", xaiApiKey: "device-key-not-real", speechLanguage: "both" });
   assert.equal(loadSettings(storage).speechEngine, "grok");
-  assert.equal(loadSettings(storage).xaiApiKey, "device-key-not-real");
+  assert.equal(loadSettings(storage).xaiApiKey, undefined);
   const prefs = nonSecretPreferences(loadSettings(storage));
   assert.equal(prefs.xaiApiKey, undefined);
   assert.equal(prefs.speechEngine, "grok");

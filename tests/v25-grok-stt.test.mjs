@@ -57,22 +57,21 @@ test("the v25 shell adds Grok AI transcription settings and keeps API calls off 
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /v27/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v27"/);
+  assert.match(html, /v28/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
   assert.match(sw, /lib\/grok-stt\.js/);
   assert.match(sw, /\/api\//);
   assert.match(html, /id="settings-speech-engine-browser"/);
   assert.match(html, /id="settings-speech-engine-grok"/);
-  assert.match(html, /id="settings-xai-key"/);
-  assert.match(html, /id="settings-xai-key-toggle"/);
-  assert.match(html, /id="settings-xai-key-copy"/);
+  assert.doesNotMatch(html, /id="settings-xai-key"/);
+  assert.doesNotMatch(html, /id="xai-key"/);
   assert.match(html, /Grok AI \(grok-voice-transcribe-2.0\)/);
   assert.match(html, /id="speech-engine-grok"/);
   assert.match(app, /extractKeyterms/);
   assert.match(app, /speechEngine/);
 });
 
-test("Settings shows the Speech engine selector and xAI API key controls on iPad", async () => {
+test("Settings shows the Speech engine selector without an xAI API key field on iPad", async () => {
   mkdirSync(shots, { recursive: true });
   const server = startServer();
   let browser;
@@ -84,37 +83,38 @@ test("Settings shows the Speech engine selector and xAI API key controls on iPad
       args: ["--no-sandbox", "--disable-dev-shm-usage"],
     });
     const { context, page } = await openApp(browser);
+    await page.route("**/api/health", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, aiConfigured: true, botPrepConfigured: false, blobConfigured: false, passcodeRequired: false }),
+      }),
+    );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__prompter && window.__prompter.ready);
     await page.click("#open-settings");
     await page.waitForFunction(() => document.querySelector("#settings-panel")?.hidden === false);
     await page.click("#settings-speech-engine-grok");
-    await page.fill("#settings-xai-key", "device-key-not-real");
-    await page.click("#settings-xai-key-toggle");
     const panel = await page.evaluate(() => ({
       version: document.querySelector("#app-version")?.textContent || "",
       browser: document.querySelector("#settings-speech-engine-browser")?.textContent || "",
       grok: document.querySelector("#settings-speech-engine-grok")?.textContent || "",
       grokChecked: document.querySelector("#settings-speech-engine-grok")?.getAttribute("aria-checked"),
-      keyType: document.querySelector("#settings-xai-key")?.type || "",
-      toggle: document.querySelector("#settings-xai-key-toggle")?.textContent || "",
-      copyDisabled: document.querySelector("#settings-xai-key-copy")?.disabled,
+      keyFields: document.querySelectorAll("#settings-xai-key, #xai-key").length,
       stored: JSON.parse(localStorage.getItem("lp.settings") || "{}"),
     }));
-    assert.equal(panel.version, "v27");
+    assert.equal(panel.version, "v28");
     assert.equal(panel.browser, "Browser");
     assert.match(panel.grok, /Grok AI/);
     assert.equal(panel.grokChecked, "true");
-    assert.equal(panel.keyType, "text");
-    assert.equal(panel.toggle, "Hide");
-    assert.equal(panel.copyDisabled, false);
+    assert.equal(panel.keyFields, 0);
     assert.equal(panel.stored.speechEngine, "grok");
-    assert.equal(panel.stored.xaiApiKey, "device-key-not-real");
+    assert.equal(panel.stored.xaiApiKey, undefined);
     await page.locator("#settings-speech-engine-heading").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${shots}/ipad-settings-grok-stt.png`, fullPage: false });
-    await page.click("#settings-xai-key-copy");
     await page.click("#close-settings");
     await page.waitForFunction(() => document.querySelector("#speech-engine-grok")?.getAttribute("aria-checked") === "true");
     assert.equal(await page.locator("#speech-engine-grok").getAttribute("aria-checked"), "true");
-    assert.equal(await page.locator("#xai-key").inputValue(), "device-key-not-real");
     await context.close();
   } finally {
     if (browser) await browser.close();

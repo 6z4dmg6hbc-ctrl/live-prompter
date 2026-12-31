@@ -29,7 +29,7 @@ test("AI status text covers Grok Bot prep, direct xAI, missing setup, and offlin
   );
   assert.equal(
     aiStatusText({ online: true, health: { aiConfigured: false, botPrepConfigured: false }, prepAiMode: "bot" }),
-    "Add a Grok Bot webhook to organize beats",
+    "AI isn't set up on the server",
   );
   assert.equal(aiStatusText({ online: true, health: null }), "Offline — using on-device engine");
 });
@@ -156,7 +156,7 @@ test("health fetch failure is treated as the on-device fallback", async () => {
 
 test("the service worker never caches API routes", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v27"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
   assert.match(sw, /\/api\//);
   assert.match(sw, /if \(request\.method !== "GET"\) return;/);
   assert.match(sw, /lib\/ai\.js/);

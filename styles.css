@@ -533,11 +533,66 @@ textarea.is-expanded { resize: none; }
   justify-content: space-between;
   gap: 8px;
   align-items: center;
-  padding: 4px 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--line);
 }
 
 .file-list li > div { flex: 1; min-width: 0; }
+
+.file-list .file-open {
+  display: block;
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+.file-list .file-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  align-items: center;
+}
+
+.file-list .file-move,
+.file-list .quiet {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.file-list li.is-dragging { opacity: 0.55; }
+
+.resource-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  background: #f6f7f4;
+}
+
+.resource-viewer[hidden] { display: none; }
+
+.resource-viewer-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.resource-viewer-text {
+  flex: 1;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: inherit;
+  line-height: 1.45;
+}
 
 .grow { flex: 1; min-width: 140px; }
 

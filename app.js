@@ -49,7 +49,8 @@ import {
   readGuidingPanelOpen,
   writeGuidingPanelOpen,
 } from "./lib/guiding.js";
-import { clueSourceChunks, includedSetIds, includeSelectionLabel, ingestBytes, loadSetsMaterial, removeStoredFile } from "./lib/library.js";
+import { clueSourceChunks, includedSetIds, includeSelectionLabel, ingestBytes, loadSetsMaterial, persistSetFileOrder, removeStoredFile } from "./lib/library.js";
+import { moveFileId, reorderFileIds, resourceKind, resourceText } from "./lib/resources.js";
 import { isOffline, offlineListenNotice } from "./lib/offline.js";
 import { clueResults, createIndexCache, search } from "./lib/retrieve.js";
 import {
@@ -63,7 +64,7 @@ import {
 } from "./lib/sequence.js";
 import { rememberCard, sessionFilename, sessionToMarkdown } from "./lib/session.js";
 import { extractKeyterms, GROK_MISSING_KEY_MESSAGE, speechEngine } from "./lib/grok-stt.js";
-import { CLUE_FAST_FOCUSED, CLUE_TUNING_DEFAULTS, clueRefreshDelay, clueTuning, loadSettings, saveSettings } from "./lib/settings.js";
+import { CLUE_FAST_FOCUSED, CLUE_TUNING_DEFAULTS, clueRefreshDelay, clueTuning, forgetSavedXaiApiKey, loadSettings, saveSettings } from "./lib/settings.js";
 import { slidesFilename, slidesToHtml } from "./lib/slides.js";
 import {
   attachBeatTriggers,
@@ -90,18 +91,12 @@ function apiHostname() {
   return forcedApiHostname || globalThis.location?.hostname || "";
 }
 
-function deviceXaiKey() {
-  return String(loadSettings(localStorage).xaiApiKey || "").trim();
-}
-
 function xaiFeaturesReady() {
-  return xaiAssistReady({ health: state.aiHealth, xaiApiKey: deviceXaiKey() });
+  return xaiAssistReady({ health: state.aiHealth });
 }
 
-function apiCallOptions({ xai = false } = {}) {
-  const options = { passcode: readPasscode(), hostname: apiHostname() };
-  if (xai) options.xaiApiKey = deviceXaiKey();
-  return options;
+function apiCallOptions() {
+  return { passcode: readPasscode(), hostname: apiHostname() };
 }
 
 function fillStatusNode(node, text) {
@@ -642,7 +637,7 @@ async function runSemanticClues(transcript) {
         currentStep: state.steps[state.stepIndex] || null,
         candidateChunks: candidateChunks(pool, 24),
       },
-      apiCallOptions({ xai: true }),
+      apiCallOptions(),
     );
     if (loadSettings(localStorage).semanticClues !== true) {
       state.semanticMatch = null;
@@ -676,7 +671,7 @@ async function runLiveAi(transcript) {
         currentStep: state.steps[state.stepIndex] || null,
         candidateChunks: candidateChunks(pool, 10),
       },
-      apiCallOptions({ xai: true }),
+      apiCallOptions(),
     );
     state.aiClues = result.clues || [];
     if (result.nudge) {
@@ -694,7 +689,6 @@ function currentPrepAiMode() {
   return resolvePrepAiMode({
     stored: loadSettings(localStorage).prepAiMode,
     health: state.aiHealth,
-    xaiApiKey: deviceXaiKey(),
   });
 }
 
@@ -707,16 +701,16 @@ function renderPrepAiMode() {
   if (xai) {
     xai.setAttribute("aria-checked", mode === "xai" ? "true" : "false");
     xai.disabled = !ready;
-    xai.title = xai.disabled ? "Add XAI_API_KEY on Vercel or save an xAI API key on this device to use Direct xAI API." : "";
+    xai.title = xai.disabled ? "AI isn't set up on the server" : "";
   }
   const xaiNote = $("prep-ai-xai-note");
   if (xaiNote) {
-    const note = prepAiXaiNote({ health: state.aiHealth, xaiApiKey: deviceXaiKey() });
+    const note = prepAiXaiNote({ health: state.aiHealth });
     xaiNote.hidden = !note;
     xaiNote.textContent = note;
   }
   const liveNote = $("live-ai-assist-note");
-  if (liveNote) liveNote.textContent = liveAiAssistNote({ health: state.aiHealth, xaiApiKey: deviceXaiKey() });
+  if (liveNote) liveNote.textContent = liveAiAssistNote({ health: state.aiHealth });
   const liveToggle = $("live-ai-assist");
   if (liveToggle) liveToggle.disabled = !ready;
   const semanticToggle = $("semantic-clues");
@@ -743,7 +737,6 @@ function renderAiStatus() {
     prepAiMode: currentPrepAiMode(),
     webhookUrl: readWebhookUrl(),
     webhookKey: readWebhookKey(),
-    xaiApiKey: deviceXaiKey(),
   });
   const field = $("ai-passcode-field");
   if (field) field.hidden = !state.aiHealth?.passcodeRequired;
@@ -798,7 +791,7 @@ async function organizeOrderedWithAi() {
     let beatTriggers = [];
     if (mode === "xai") {
       if (status) status.textContent = "Organizing notes into speaking beats…";
-      const result = await postApi("./api/ai/prep", body, apiCallOptions({ xai: true }));
+      const result = await postApi("./api/ai/prep", body, apiCallOptions());
       markdown = result.markdown;
       guidingQuestions = result.guidingQuestions;
       beatTriggers = result.beatTriggers || beatTriggersFromBeats(result.beats);
@@ -1415,14 +1408,69 @@ function bindPaneLayout() {
   });
 }
 
+function filesForList(list) {
+  return list?.id === "clues-file-list" ? state.cluesFiles : state.files;
+}
+
+function chunksForList(list) {
+  const files = filesForList(list);
+  const ids = new Set(files.map((file) => file.id));
+  const chunks = list?.id === "clues-file-list" ? state.cluesChunks : state.chunks;
+  return chunks.filter((chunk) => ids.has(chunk.fileId));
+}
+
+function setIdForList(list) {
+  return list?.id === "clues-file-list" ? state.cluesSetId : state.setId;
+}
+
+async function saveListOrder(list, files) {
+  const setId = setIdForList(list);
+  if (!setId || !state.db) return;
+  await persistSetFileOrder(state.db, setId, files);
+  noteLibraryChanged();
+  await reload();
+}
+
+function openResource(file, chunks) {
+  if (resourceKind(file) === "link" && file.sourceUrl) {
+    window.open(file.sourceUrl, "_blank", "noopener,noreferrer");
+    return;
+  }
+  const viewer = $("resource-viewer");
+  const title = $("resource-viewer-title");
+  const text = $("resource-viewer-text");
+  const download = $("resource-viewer-download");
+  if (!viewer || !title || !text) return;
+  const body = resourceText(file, chunks) || "This resource has no readable text.";
+  title.textContent = file.name || "Resource";
+  text.textContent = body;
+  if (download) {
+    const blob = new Blob([body], { type: "text/plain" });
+    download.href = URL.createObjectURL(blob);
+    download.download = `${String(file.name || "resource").replace(/\.[a-z0-9]+$/i, "")}.txt`;
+    download.hidden = false;
+  }
+  viewer.hidden = false;
+}
+
+function closeResourceViewer() {
+  const viewer = $("resource-viewer");
+  if (viewer) viewer.hidden = true;
+}
+
 function fillFileList(list, files, chunks) {
   list.replaceChildren();
-  for (const file of files) {
+  files.forEach((file, index) => {
     const row = document.createElement("li");
+    row.dataset.fileId = file.id;
+    row.draggable = true;
     const info = document.createElement("div");
-    const name = document.createElement("span");
-    name.textContent = file.name;
-    info.append(name);
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "file-open";
+    open.textContent = file.name;
+    open.addEventListener("click", () => openResource(file, chunks));
+    info.append(open);
     if (file.sourceUrl) {
       const link = document.createElement("p");
       link.className = "file-note";
@@ -1436,18 +1484,57 @@ function fillFileList(list, files, chunks) {
       warning.textContent = note.text;
       info.append(warning);
     }
+    const actions = document.createElement("div");
+    actions.className = "file-actions";
+    const up = document.createElement("button");
+    up.type = "button";
+    up.className = "secondary file-move";
+    up.textContent = "Up";
+    up.disabled = index === 0;
+    up.setAttribute("aria-label", `Move ${file.name} up`);
+    up.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      const ids = moveFileId(files.map((item) => item.id), file.id, -1);
+      await saveListOrder(list, ids.map((id) => files.find((item) => item.id === id)).filter(Boolean));
+    });
+    const down = document.createElement("button");
+    down.type = "button";
+    down.className = "secondary file-move";
+    down.textContent = "Down";
+    down.disabled = index === files.length - 1;
+    down.setAttribute("aria-label", `Move ${file.name} down`);
+    down.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      const ids = moveFileId(files.map((item) => item.id), file.id, 1);
+      await saveListOrder(list, ids.map((id) => files.find((item) => item.id === id)).filter(Boolean));
+    });
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "quiet";
     remove.textContent = "Remove";
-    remove.addEventListener("click", async () => {
+    remove.addEventListener("click", async (event) => {
+      event.stopPropagation();
       await removeStoredFile(state.db, file.id);
       noteLibraryChanged();
       await reload();
     });
-    row.append(info, remove);
+    actions.append(up, down, remove);
+    row.append(info, actions);
+    row.addEventListener("dragstart", (event) => {
+      row.classList.add("is-dragging");
+      event.dataTransfer?.setData("text/plain", file.id);
+    });
+    row.addEventListener("dragend", () => row.classList.remove("is-dragging"));
+    row.addEventListener("dragover", (event) => event.preventDefault());
+    row.addEventListener("drop", async (event) => {
+      event.preventDefault();
+      const fromId = event.dataTransfer?.getData("text/plain");
+      if (!fromId || fromId === file.id) return;
+      const ids = reorderFileIds(files.map((item) => item.id), fromId, file.id);
+      await saveListOrder(list, ids.map((id) => files.find((item) => item.id === id)).filter(Boolean));
+    });
     list.append(row);
-  }
+  });
 }
 
 function fillSetSelect(select, sets, activeId) {
@@ -1708,17 +1795,6 @@ const listener = createListener({
   },
 });
 
-function xaiKeyStatusText(settings = loadSettings(localStorage)) {
-  if (state.aiHealth?.aiConfigured) {
-    return "Vercel already has XAI_API_KEY. You can leave this blank, or enter a key to use on this device.";
-  }
-  if (settings.xaiApiKey) {
-    return "This device will send the saved xAI API key with Grok transcription, Direct xAI API, and live AI assist requests.";
-  }
-  if (speechEngine(settings.speechEngine) === "grok") return GROK_MISSING_KEY_MESSAGE;
-  return "The xAI API key stays on this device and is never included in cloud sync or backups.";
-}
-
 function fillSecretField(id, value) {
   const field = $(id);
   if (!field) return;
@@ -1728,23 +1804,19 @@ function fillSecretField(id, value) {
 
 function renderSpeechEngine(settings = loadSettings(localStorage)) {
   const engine = speechEngine(settings.speechEngine);
+  const ready = xaiFeaturesReady();
   for (const id of ["speech-engine-browser", "settings-speech-engine-browser"]) {
     $(id)?.setAttribute("aria-checked", String(engine === "browser"));
   }
   for (const id of ["speech-engine-grok", "settings-speech-engine-grok"]) {
-    $(id)?.setAttribute("aria-checked", String(engine === "grok"));
+    const button = $(id);
+    if (!button) continue;
+    button.setAttribute("aria-checked", String(engine === "grok"));
+    button.disabled = !ready;
   }
-  fillSecretField("xai-key", settings.xaiApiKey);
-  fillSecretField("settings-xai-key", settings.xaiApiKey);
-  const setupToggle = $("xai-key-toggle");
-  const settingsToggle = $("settings-xai-key-toggle");
-  if (setupToggle) setupToggle.textContent = $("xai-key")?.type === "text" ? "Hide" : "Show";
-  if (settingsToggle) settingsToggle.textContent = $("settings-xai-key")?.type === "text" ? "Hide" : "Show";
-  setCopyEnabled($("xai-key-copy"), settings.xaiApiKey);
-  setCopyEnabled($("settings-xai-key-copy"), settings.xaiApiKey);
-  const status = xaiKeyStatusText(settings);
-  if ($("xai-key-status")) $("xai-key-status").textContent = status;
-  if ($("settings-xai-key-status")) $("settings-xai-key-status").textContent = status;
+  const status = ready ? "" : GROK_MISSING_KEY_MESSAGE;
+  if ($("speech-engine-status")) $("speech-engine-status").textContent = status;
+  if ($("settings-speech-engine-status")) $("settings-speech-engine-status").textContent = status;
 }
 
 function applySettingsToForm() {
@@ -1778,15 +1850,10 @@ function chooseSpeechLanguage(language) {
 }
 
 function chooseSpeechEngine(engine) {
+  if (engine === "grok" && !xaiFeaturesReady()) return;
   saveSettings(localStorage, { speechEngine: engine });
   renderSpeechEngine();
   if (listener.listening) stopListening();
-}
-
-function saveXaiApiKey(value) {
-  saveSettings(localStorage, { xaiApiKey: String(value || "") });
-  renderSpeechEngine();
-  renderAiStatus();
 }
 
 function toggleSecretField(inputId, toggleId) {
@@ -1973,7 +2040,7 @@ function startListening() {
       renderChrome();
       return;
     }
-    if (!settings.xaiApiKey && !state.aiHealth?.aiConfigured && isStaticPagesHost(apiHostname())) {
+    if (!state.aiHealth?.aiConfigured && isStaticPagesHost(apiHostname())) {
       setStatus(`Grok AI transcription needs the live Vercel app at ${LIVE_APP_URL}. This GitHub Pages copy cannot run /api/stt. Open ${LIVE_APP_URL} and add that page to the Home Screen.`);
       renderChrome();
       return;
@@ -2715,18 +2782,7 @@ $("speech-engine-grok")?.addEventListener("click", () => chooseSpeechEngine("gro
 $("settings-speech-engine-browser")?.addEventListener("click", () => chooseSpeechEngine("browser"));
 $("settings-speech-engine-grok")?.addEventListener("click", () => chooseSpeechEngine("grok"));
 
-for (const id of ["xai-key", "settings-xai-key"]) {
-  $(id)?.addEventListener("input", () => saveXaiApiKey($(id).value));
-  $(id)?.addEventListener("change", () => saveXaiApiKey($(id).value));
-}
-$("xai-key-toggle")?.addEventListener("click", () => toggleSecretField("xai-key", "xai-key-toggle"));
-$("settings-xai-key-toggle")?.addEventListener("click", () => toggleSecretField("settings-xai-key", "settings-xai-key-toggle"));
-$("xai-key-copy")?.addEventListener("click", () => {
-  copyWebhookValue($("xai-key-copy"), $("xai-key")?.value || loadSettings(localStorage).xaiApiKey);
-});
-$("settings-xai-key-copy")?.addEventListener("click", () => {
-  copyWebhookValue($("settings-xai-key-copy"), $("settings-xai-key")?.value || loadSettings(localStorage).xaiApiKey);
-});
+$("resource-viewer-close")?.addEventListener("click", () => closeResourceViewer());
 
 $("open-setup").addEventListener("click", () => {
   stopGrokIfNeeded();
@@ -2978,6 +3034,7 @@ $("ordered-seconds").addEventListener("input", () => {
 });
 
 async function init() {
+  forgetSavedXaiApiKey(localStorage);
   loadPrep();
   applySettingsToForm();
   $("app-version").textContent = APP_VERSION;

@@ -46,7 +46,7 @@
         <section class="setup-group" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Settings</h2>
           <p class="hint">Pull the latest Live Prompter and reload. Saved sets, notes, and settings stay on this device.</p>
-          <p id="app-version" class="app-version">v27</p>
+          <p id="app-version" class="app-version">v28</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="update-app">Update app</button>
             <button type="button" class="secondary" id="settings-speech">Listening &amp; speech</button>
@@ -63,21 +63,13 @@
         </section>
         <section class="setup-group" aria-labelledby="settings-speech-engine-heading">
           <h2 id="settings-speech-engine-heading">Speech</h2>
-          <p class="hint">Browser uses the phone's dictation. Grok AI sends short WAV clips to grok-voice-transcribe-2.0. The xAI API key stays on this device.</p>
+          <p class="hint">Browser uses the phone's dictation. Grok AI sends short WAV clips to grok-voice-transcribe-2.0.</p>
           <p class="eyebrow">Speech engine</p>
           <div class="advance-choice speech-engine" role="radiogroup" aria-label="Speech engine">
             <button type="button" id="settings-speech-engine-browser" role="radio" aria-checked="true">Browser</button>
             <button type="button" id="settings-speech-engine-grok" role="radio" aria-checked="false">Grok AI (grok-voice-transcribe-2.0)</button>
           </div>
-          <label class="field">
-            <span>xAI API key</span>
-            <input id="settings-xai-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Optional if Vercel already has XAI_API_KEY">
-          </label>
-          <div class="webhook-actions">
-            <button type="button" class="secondary" id="settings-xai-key-toggle">Show</button>
-            <button type="button" class="secondary" id="settings-xai-key-copy" disabled>Copy</button>
-          </div>
-          <p id="settings-xai-key-status" class="status" role="status"></p>
+          <p id="settings-speech-engine-status" class="status" role="status"></p>
         </section>
         <section class="setup-group" aria-labelledby="settings-clues-heading">
           <h2 id="settings-clues-heading">Clues matching</h2>
@@ -375,16 +367,8 @@
             <button type="button" id="speech-engine-grok" role="radio" aria-checked="false">Grok AI (grok-voice-transcribe-2.0)</button>
           </div>
           <p id="speech-engine-note" class="hint">Browser uses the phone's dictation. Grok AI captures 16 kHz WAV clips and transcribes them with grok-voice-transcribe-2.0.</p>
-          <label class="field">
-            <span>xAI API key</span>
-            <input id="xai-key" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Optional if Vercel already has XAI_API_KEY">
-          </label>
-          <div class="webhook-actions">
-            <button type="button" class="secondary" id="xai-key-toggle">Show</button>
-            <button type="button" class="secondary" id="xai-key-copy" disabled>Copy</button>
-          </div>
-          <p id="xai-key-status" class="status" role="status"></p>
-          <p class="hint">Live captions use the phone's dictation. These fields are only for clip transcription when captions are unavailable. The key stays on this device.</p>
+          <p id="speech-engine-status" class="status" role="status"></p>
+          <p class="hint">Live captions use the phone's dictation. These fields are only for clip transcription when captions are unavailable.</p>
           <div class="card-form">
             <label class="field">
               <span>Transcription address</span>
@@ -416,7 +400,7 @@
             <button type="button" id="prep-ai-bot" role="radio" aria-checked="true">Grok Bot (default, no API key)</button>
             <button type="button" id="prep-ai-xai" role="radio" aria-checked="false">Direct xAI API (fast)</button>
           </div>
-          <p id="prep-ai-xai-note" class="hint">Direct xAI API stays unavailable until XAI_API_KEY is added on Vercel or a saved xAI API key is entered on this device.</p>
+          <p id="prep-ai-xai-note" class="hint">AI isn't set up on the server</p>
           <p id="bot-webhook-connected" class="status" hidden>Connected via server</p>
           <div id="bot-webhook-panel">
             <label class="field">
@@ -432,7 +416,7 @@
             <input id="live-ai-assist" type="checkbox">
             <span>Enable live AI assist</span>
           </label>
-          <p id="live-ai-assist-note" class="hint">Clues run locally on this device with BM25 keyword search. Live AI clues stay off by default and activate when XAI_API_KEY is added on Vercel or a saved xAI API key is entered on this device.</p>
+          <p id="live-ai-assist-note" class="hint">Clues run locally on this device with BM25 keyword search. Live AI clues stay off by default and use the server AI setup.</p>
           <label class="clue-toggle">
             <input id="semantic-clues" type="checkbox">
             <span>AI semantic Clues</span>
@@ -481,6 +465,15 @@
           aria-valuenow="50"
         ></div>
         <section id="pane-clues" class="pane" aria-label="Clues"></section>
+      </div>
+
+      <div id="resource-viewer" class="resource-viewer" hidden>
+        <div class="resource-viewer-bar">
+          <h2 id="resource-viewer-title">Resource</h2>
+          <button type="button" class="secondary" id="resource-viewer-close">Close</button>
+        </div>
+        <pre id="resource-viewer-text" class="resource-viewer-text"></pre>
+        <a id="resource-viewer-download" class="secondary" download>Download</a>
       </div>
 
       <section id="transcript" class="transcript" aria-live="polite">

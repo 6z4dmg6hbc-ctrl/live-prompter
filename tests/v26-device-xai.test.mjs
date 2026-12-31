@@ -108,22 +108,22 @@ async function openApp(browser, deviceName = "iPhone 15") {
   return { context, page };
 }
 
-test("the v26 shell uses the device xAI key for Direct xAI API and live AI assist", () => {
+test("the v26 shell no longer uses a device xAI key for Direct xAI API and live AI assist", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const ai = readFileSync(new URL("../lib/ai.js", import.meta.url), "utf8");
-  assert.match(html, /v27/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v27"/);
+  assert.match(html, /v28/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
   assert.match(html, /id="prep-ai-xai"/);
   assert.match(html, /id="live-ai-assist"/);
   assert.match(html, /id="live-ai-assist-note"/);
-  assert.match(app, /x-xai-api-key|xaiApiKey/);
-  assert.match(ai, /x-xai-api-key/);
-  assert.match(html, /saved xAI API key|xAI API key saved on this device/i);
+  assert.doesNotMatch(app, /x-xai-api-key/);
+  assert.doesNotMatch(ai, /x-xai-api-key/);
+  assert.doesNotMatch(html, /saved xAI API key|xAI API key saved on this device/i);
 });
 
-test("POST /api/ai/prep accepts a device xAI key when Vercel has none", async () => {
+test("POST /api/ai/prep ignores a device xAI key when Vercel has none", async () => {
   const result = await read(
     await handlePrep(
       request("https://prompter.example/api/ai/prep", {
@@ -133,20 +133,13 @@ test("POST /api/ai/prep accepts a device xAI key when Vercel has none", async ()
           documents: [{ name: "notes.txt", text: "Last July the tie reached 112 MVA." }],
         },
       }),
-      {
-        env: {},
-        fetchImpl: async (_url, init) => {
-          assert.equal(init.headers.Authorization, "Bearer header-key-not-real");
-          return grokJson({ beats: [{ heading: "Summer peak", points: ["Last July the tie reached 112 MVA."] }] });
-        },
-      },
+      { env: {} },
     ),
   );
-  assert.equal(result.status, 200);
-  assert.equal(result.body.beats[0].heading, "Summer peak");
+  assert.equal(result.status, 503);
 });
 
-test("POST /api/ai/clues accepts a device xAI key when Vercel has none", async () => {
+test("POST /api/ai/clues ignores a device xAI key when Vercel has none", async () => {
   const result = await read(
     await handleClues(
       request("https://prompter.example/api/ai/clues", {
@@ -156,20 +149,13 @@ test("POST /api/ai/clues accepts a device xAI key when Vercel has none", async (
           candidateChunks: [{ id: "c1", fileName: "notes.txt", locator: "paragraph 1", text: "The spare transformer lead time is 16 months." }],
         },
       }),
-      {
-        env: {},
-        fetchImpl: async (_url, init) => {
-          assert.equal(init.headers.Authorization, "Bearer header-key-not-real");
-          return grokJson({ clues: [{ id: "c1", excerpt: "spare transformer lead time" }], nudge: "Ask next." });
-        },
-      },
+      { env: {} },
     ),
   );
-  assert.equal(result.status, 200);
-  assert.equal(result.body.clues[0].id, "c1");
+  assert.equal(result.status, 503);
 });
 
-test("POST /api/ai/* prefers the Vercel XAI_API_KEY over a device header", async () => {
+test("POST /api/ai/* uses the Vercel XAI_API_KEY and ignores a device header", async () => {
   const prep = await read(
     await handlePrep(
       request("https://prompter.example/api/ai/prep", {
@@ -205,7 +191,7 @@ test("POST /api/ai/* prefers the Vercel XAI_API_KEY over a device header", async
   assert.equal(clues.status, 200);
 });
 
-test("direct xAI prep with a device key returns guiding questions when requested", async () => {
+test("direct xAI prep with the server key returns guiding questions when requested", async () => {
   let system = "";
   const result = await read(
     await handlePrep(
@@ -220,11 +206,11 @@ test("direct xAI prep with a device key returns guiding questions when requested
         },
       }),
       {
-        env: {},
+        env: { XAI_API_KEY: "env-key-not-real" },
         fetchImpl: async (_url, options) => {
           const payload = JSON.parse(options.body);
           system = payload.messages[0].content;
-          assert.equal(options.headers.Authorization, "Bearer header-key-not-real");
+          assert.equal(options.headers.Authorization, "Bearer env-key-not-real");
           return grokJson({
             beats: [{ heading: "Summer peak", points: ["Last July the tie reached 112 MVA."] }],
             guidingQuestions: [{ beatIndex: 0, heading: "Summer peak", questions: ["What was the July peak?"] }],
@@ -240,8 +226,8 @@ test("direct xAI prep with a device key returns guiding questions when requested
   ]);
 });
 
-test("client AI helpers unlock Direct xAI and send the device key on /api/ai requests", async () => {
-  assert.equal(resolvePrepAiMode({ stored: "xai", health: { aiConfigured: false }, xaiApiKey: "device-key-not-real" }), "xai");
+test("client AI helpers unlock Direct xAI only from the server key", async () => {
+  assert.equal(resolvePrepAiMode({ stored: "xai", health: { aiConfigured: false }, xaiApiKey: "device-key-not-real" }), "bot");
   assert.equal(resolvePrepAiMode({ stored: "xai", health: { aiConfigured: true }, xaiApiKey: "" }), "xai");
   assert.equal(resolvePrepAiMode({ stored: "xai", health: { aiConfigured: false } }), "bot");
   assert.equal(
@@ -249,24 +235,13 @@ test("client AI helpers unlock Direct xAI and send the device key on /api/ai req
       online: true,
       health: { aiConfigured: false, botPrepConfigured: false },
       prepAiMode: "xai",
-      xaiApiKey: "device-key-not-real",
     }),
-    "AI ready",
-  );
-  assert.match(
-    aiStatusText({
-      online: true,
-      health: { aiConfigured: false, botPrepConfigured: false },
-      prepAiMode: "bot",
-      xaiApiKey: "device-key-not-real",
-    }),
-    /saved xAI API key|this device/i,
+    "AI isn't set up on the server",
   );
 
   const headers = apiHeaders("talk-pass", "  device-key-not-real  ");
   assert.equal(headers["x-app-passcode"], "talk-pass");
-  assert.equal(headers["x-xai-api-key"], "device-key-not-real");
-  assert.equal(apiHeaders("talk-pass")["x-xai-api-key"], undefined);
+  assert.equal(headers["x-xai-api-key"], undefined);
 
   const calls = [];
   await postApi(
@@ -274,7 +249,6 @@ test("client AI helpers unlock Direct xAI and send the device key on /api/ai req
     { documents: [{ name: "n.txt", text: "112 MVA" }] },
     {
       hostname: "live-prompter-sandy.vercel.app",
-      xaiApiKey: "device-key-not-real",
       fetchImpl: async (url, options) => {
         calls.push({ url, headers: options.headers });
         return new Response(JSON.stringify({ ok: true, markdown: "## Peak\n- 112 MVA" }), {
@@ -285,7 +259,7 @@ test("client AI helpers unlock Direct xAI and send the device key on /api/ai req
     },
   );
   assert.equal(calls[0].url, "./api/ai/prep");
-  assert.equal(calls[0].headers["x-xai-api-key"], "device-key-not-real");
+  assert.equal(calls[0].headers["x-xai-api-key"], undefined);
 });
 
 test("webhook URL and key trim whitespace on the client and server", async () => {
@@ -354,17 +328,17 @@ test("a Grok Bot webhook 401 tells the speaker to check the key or switch to Dir
   }
 });
 
-test("the device xAI key stays out of cloud sync preferences", () => {
+test("a leftover device xAI key stays out of settings and cloud sync", () => {
   const storage = memoryStorage();
   saveSettings(storage, { xaiApiKey: "device-key-not-real", prepAiMode: "xai" });
-  assert.equal(loadSettings(storage).xaiApiKey, "device-key-not-real");
+  assert.equal(loadSettings(storage).xaiApiKey, undefined);
   const prefs = nonSecretPreferences(loadSettings(storage));
   assert.equal(prefs.xaiApiKey, undefined);
   const stripped = stripSnapshotSecrets({ preferences: { xaiApiKey: "device-key-not-real", prepAiMode: "xai" } });
   assert.equal(stripped.preferences.xaiApiKey, undefined);
 });
 
-test("Setup unlocks Direct xAI API and live AI assist when a device xAI key is saved", async () => {
+test("Setup unlocks Direct xAI API and live AI assist when the server key is configured", async () => {
   mkdirSync(shots, { recursive: true });
   const server = startServer();
   let browser;
@@ -383,14 +357,20 @@ test("Setup unlocks Direct xAI API and live AI assist when a device xAI key is s
       xaiDisabled: document.querySelector("#prep-ai-xai")?.disabled === true,
       liveDisabled: document.querySelector("#live-ai-assist")?.disabled === true,
     }));
-    assert.equal(locked.version, "v27");
+    assert.equal(locked.version, "v28");
     assert.equal(locked.xaiDisabled, true);
     assert.equal(locked.liveDisabled, true);
 
-    await iphone.page.click("#open-settings");
-    await iphone.page.waitForFunction(() => document.querySelector("#settings-panel")?.hidden === false);
-    await iphone.page.fill("#settings-xai-key", "device-key-not-real");
-    await iphone.page.click("#close-settings");
+    await iphone.page.unroute("**/api/health");
+    await iphone.page.route("**/api/health", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, aiConfigured: true, botPrepConfigured: false, blobConfigured: false, passcodeRequired: false }),
+      }),
+    );
+    await iphone.page.reload({ waitUntil: "domcontentloaded" });
+    await iphone.page.waitForFunction(() => window.__prompter && window.__prompter.ready);
     await iphone.page.waitForFunction(() => document.querySelector("#prep-ai-xai")?.disabled === false);
     await iphone.page.click("#prep-ai-xai");
     await iphone.page.waitForFunction(() => document.querySelector("#prep-ai-xai")?.getAttribute("aria-checked") === "true");
@@ -398,31 +378,35 @@ test("Setup unlocks Direct xAI API and live AI assist when a device xAI key is s
       xaiDisabled: document.querySelector("#prep-ai-xai")?.disabled === true,
       xaiChecked: document.querySelector("#prep-ai-xai")?.getAttribute("aria-checked"),
       liveDisabled: document.querySelector("#live-ai-assist")?.disabled === true,
-      note: document.querySelector("#prep-ai-xai-note")?.textContent || "",
-      liveNote: document.querySelector("#live-ai-assist-note")?.textContent || "",
+      keyFields: document.querySelectorAll("#xai-key, #settings-xai-key").length,
       stored: JSON.parse(localStorage.getItem("lp.settings") || "{}"),
     }));
     assert.equal(unlocked.xaiDisabled, false);
     assert.equal(unlocked.xaiChecked, "true");
     assert.equal(unlocked.liveDisabled, false);
-    assert.match(unlocked.note, /saved xAI API key|this device/i);
-    assert.match(unlocked.liveNote, /saved xAI API key|this device/i);
-    assert.equal(unlocked.stored.xaiApiKey, "device-key-not-real");
+    assert.equal(unlocked.keyFields, 0);
+    assert.equal(unlocked.stored.xaiApiKey, undefined);
     assert.equal(unlocked.stored.prepAiMode, "xai");
     assert.equal(await iphone.page.locator("#ai-status").textContent(), "AI ready");
     await iphone.page.locator("#ai-settings").scrollIntoViewIfNeeded();
-    await iphone.page.screenshot({ path: `${shots}/iphone-ai-direct-xai-device-key.png`, fullPage: false });
+    await iphone.page.screenshot({ path: `${shots}/iphone-ai-direct-xai-server-key.png`, fullPage: false });
     await iphone.context.close();
 
     const ipad = await openApp(browser, "iPad Pro 11");
-    await ipad.page.click("#open-settings");
-    await ipad.page.waitForFunction(() => document.querySelector("#settings-panel")?.hidden === false);
-    await ipad.page.fill("#settings-xai-key", "device-key-not-real");
-    await ipad.page.click("#close-settings");
+    await ipad.page.unroute("**/api/health");
+    await ipad.page.route("**/api/health", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, aiConfigured: true, botPrepConfigured: false, blobConfigured: false, passcodeRequired: false }),
+      }),
+    );
+    await ipad.page.reload({ waitUntil: "domcontentloaded" });
+    await ipad.page.waitForFunction(() => window.__prompter && window.__prompter.ready);
     await ipad.page.waitForFunction(() => document.querySelector("#prep-ai-xai")?.disabled === false);
     await ipad.page.click("#prep-ai-xai");
     await ipad.page.locator("#ai-settings").scrollIntoViewIfNeeded();
-    await ipad.page.screenshot({ path: `${shots}/ipad-ai-direct-xai-device-key.png`, fullPage: false });
+    await ipad.page.screenshot({ path: `${shots}/ipad-ai-direct-xai-server-key.png`, fullPage: false });
     await ipad.context.close();
   } finally {
     if (browser) await browser.close();
