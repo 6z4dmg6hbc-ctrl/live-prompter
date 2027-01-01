@@ -55,7 +55,7 @@ async function waitForServer() {
     }
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  throw new Error("v29 resource server did not start");
+  throw new Error("v30 resource server did not start");
 }
 
 async function openApp(browser, deviceName = "iPhone 15") {
@@ -192,7 +192,7 @@ test("Setup can reorder resources and open them without using Remove", async () 
     await page.locator("#file-list li").first().getByRole("button", { name: "Remove" }).click();
     await page.waitForFunction(() => document.querySelectorAll("#file-list li").length === 1);
     assert.equal(await page.locator("#resource-viewer").isHidden(), true);
-    await page.screenshot({ path: path.join(shots, "v29-iphone-resource-order.png"), fullPage: true });
+    await page.screenshot({ path: path.join(shots, "v30-iphone-resource-order.png"), fullPage: true });
     await context.close();
 
     const ipad = await openApp(browser, "iPad Pro 11");
@@ -202,7 +202,7 @@ test("Setup can reorder resources and open them without using Remove", async () 
     await ipad.page.waitForFunction(() => document.querySelectorAll("#file-list li").length === 1);
     await ipad.page.locator("#file-list .file-open").click();
     await ipad.page.waitForFunction(() => document.querySelector("#resource-viewer")?.hidden === false);
-    await ipad.page.screenshot({ path: path.join(shots, "v29-ipad-resource-viewer.png"), fullPage: false });
+    await ipad.page.screenshot({ path: path.join(shots, "v30-ipad-resource-viewer.png"), fullPage: false });
     await ipad.context.close();
   } finally {
     if (browser) await browser.close();

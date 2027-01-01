@@ -684,6 +684,26 @@ textarea.is-expanded { resize: none; }
   white-space: nowrap;
 }
 
+.clues-search-toggle {
+  width: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.clues-search-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+.clues-search-toggle[aria-pressed="false"] {
+  opacity: 0.62;
+}
+
 .guiding-qs-head {
   display: flex;
   flex-wrap: wrap;
