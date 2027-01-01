@@ -84,11 +84,14 @@
             <span>Use synonym &amp; bilingual triggers</span>
           </label>
           <p class="hint">When this is on, saved Prep trigger keywords help Clues match paraphrases and English/Russian synonyms instantly on this device.</p>
+        </section>
+        <section class="setup-group" aria-labelledby="settings-ordered-heading">
+          <h2 id="settings-ordered-heading">Ordered</h2>
           <label class="clue-toggle">
-            <input id="settings-clues-beats-ordered-only" type="checkbox">
-            <span>Show AI beats only in Ordered</span>
+            <input id="settings-ordered-ai-beats-only" type="checkbox">
+            <span>Ordered: AI beats only</span>
           </label>
-          <p class="hint">When this is on, AI organized beats stay in Ordered and Clues uses only the original notes, files, and links.</p>
+          <p class="hint">When this is on, Ordered steps only through AI organized beats. Original notes, files, and links stay available to Clues.</p>
         </section>
         <section class="setup-group" aria-labelledby="settings-webhook-heading">
           <h2 id="settings-webhook-heading">Grok Bot webhook</h2>
@@ -208,6 +211,11 @@
             <p id="ai-prep-status" class="status" role="status"></p>
           </details>
           <div id="ordered-settings" class="ordered-settings">
+            <label class="clue-toggle">
+              <input id="ordered-ai-beats-only" type="checkbox">
+              <span>Ordered: AI beats only</span>
+            </label>
+            <p class="hint">When this is on, Ordered steps only through AI organized beats. If none exist yet, Ordered shows every resource.</p>
             <p class="eyebrow">Ordered advancing</p>
             <div class="advance-choice" role="radiogroup" aria-label="How Ordered advances">
               <button type="button" id="advance-speak" role="radio" aria-checked="true">Wait until I speak through it</button>
@@ -296,11 +304,6 @@
               <input id="use-trigger-keywords" type="checkbox">
               <span>Use synonym &amp; bilingual triggers</span>
             </label>
-            <label class="clue-toggle">
-              <input id="clues-beats-ordered-only" type="checkbox">
-              <span>Show AI beats only in Ordered</span>
-            </label>
-            <p class="hint">When this is on, AI organized beats stay in Ordered and Clues uses only the original notes, files, and links.</p>
             <div class="advance-choice" role="radiogroup" aria-label="Clues focus">
               <button type="button" id="clues-focus-said" role="radio" aria-checked="false">Just what I said</button>
               <button type="button" id="clues-focus-context" role="radio" aria-checked="true">Recent context</button>

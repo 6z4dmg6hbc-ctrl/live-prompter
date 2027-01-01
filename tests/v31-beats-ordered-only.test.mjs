@@ -6,8 +6,9 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium, devices } from "playwright-core";
-import { AI_BEATS_FILE, clueSourceChunks } from "../lib/library.js";
+import { AI_BEATS_FILE, clueSourceChunks, hasAiBeats, orderedChunksForWalk } from "../lib/library.js";
 import { loadSettings, memoryStorage, saveSettings, SETTINGS_KEY } from "../lib/settings.js";
+import { buildSequence } from "../lib/sequence.js";
 import { applySyncedPreferences, nonSecretPreferences } from "../lib/sync.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -33,48 +34,58 @@ async function waitForServer() {
   throw new Error("v31 server did not start");
 }
 
-test("new installs hide AI beats from Clues, and existing settings keep the earlier behavior", () => {
+test("Ordered AI beats only defaults on and syncs, including for existing settings", () => {
   const fresh = memoryStorage();
-  assert.equal(loadSettings(fresh).cluesBeatsOrderedOnly, true);
+  assert.equal(loadSettings(fresh).orderedAiBeatsOnly, true);
 
   const existing = memoryStorage({
     [SETTINGS_KEY]: JSON.stringify({ cluesAutoSearch: true, speechLanguage: "en" }),
   });
-  assert.equal(loadSettings(existing).cluesBeatsOrderedOnly, false);
+  assert.equal(loadSettings(existing).orderedAiBeatsOnly, true);
 
-  saveSettings(fresh, { cluesBeatsOrderedOnly: false });
-  assert.equal(loadSettings(fresh).cluesBeatsOrderedOnly, false);
-  saveSettings(existing, { cluesBeatsOrderedOnly: true });
-  assert.equal(loadSettings(existing).cluesBeatsOrderedOnly, true);
+  saveSettings(existing, { orderedAiBeatsOnly: false });
+  assert.equal(loadSettings(existing).orderedAiBeatsOnly, false);
 
   const prefs = nonSecretPreferences(loadSettings(existing));
-  assert.equal(prefs.cluesBeatsOrderedOnly, true);
-  const synced = applySyncedPreferences(memoryStorage(), prefs);
-  assert.equal(synced.cluesBeatsOrderedOnly, true);
+  assert.equal(prefs.orderedAiBeatsOnly, false);
+  const synced = applySyncedPreferences(memoryStorage(), { orderedAiBeatsOnly: true });
+  assert.equal(synced.orderedAiBeatsOnly, true);
 });
 
-test("Clues source drops AI organized beats only when the Ordered-only option is on", () => {
+test("Ordered walk keeps only AI beats when they exist, and Clues still sees every resource", () => {
   const chunks = [
-    { fileName: "Pasted notes.txt", text: "Original note about the spare transformer." },
-    { fileName: AI_BEATS_FILE, text: "Beat rewrite of the spare transformer." },
+    { fileName: "Pasted notes.txt", locator: "paragraph 1", text: "Original note about the spare transformer.", order: 0 },
+    { fileName: AI_BEATS_FILE, locator: "Harbor crane beat", text: "Beat rewrite of the spare transformer.", order: 0 },
   ];
-  const kept = clueSourceChunks({ cluesMaterial: "same", orderedChunks: chunks, beatsOrderedOnly: true });
-  assert.deepEqual(kept.map((chunk) => chunk.fileName), ["Pasted notes.txt"]);
-  const all = clueSourceChunks({ cluesMaterial: "same", orderedChunks: chunks, beatsOrderedOnly: false });
-  assert.equal(all.length, 2);
+  assert.equal(hasAiBeats(chunks), true);
+  const walked = orderedChunksForWalk(chunks, { aiBeatsOnly: true });
+  assert.deepEqual(walked.map((chunk) => chunk.fileName), [AI_BEATS_FILE]);
+  const steps = buildSequence(walked);
+  assert.equal(steps.length, 1);
+  assert.equal(steps[0].fileName, AI_BEATS_FILE);
+
+  const fallback = orderedChunksForWalk(chunks.slice(0, 1), { aiBeatsOnly: true });
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].fileName, "Pasted notes.txt");
+
+  const clues = clueSourceChunks({ cluesMaterial: "same", orderedChunks: chunks });
+  assert.equal(clues.length, 2);
 });
 
-test("the v31 shell offers Show AI beats only in Ordered", () => {
+test("the v31 shell offers Ordered: AI beats only and leaves Clues unfiltered", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+  const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   assert.match(html, /v31/);
   assert.match(sw, /CACHE_VERSION = "live-prompter-v31"/);
-  assert.match(html, /id="clues-beats-ordered-only"/);
-  assert.match(html, /id="settings-clues-beats-ordered-only"/);
-  assert.match(html, /Show AI beats only in Ordered/);
+  assert.match(html, /id="ordered-ai-beats-only"/);
+  assert.match(html, /id="settings-ordered-ai-beats-only"/);
+  assert.match(html, /Ordered: AI beats only/);
+  assert.doesNotMatch(html, /clues-beats-ordered-only/);
+  assert.doesNotMatch(app, /cluesBeatsOrderedOnly/);
 });
 
-test("with the option on, Clues search skips AI beats while Ordered still walks them", async () => {
+test("Ordered steps only through AI beats, and Clues can still find the original notes", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "lp-beats-"));
   const beatsPath = path.join(dir, AI_BEATS_FILE);
   writeFileSync(beatsPath, "# Harbor crane beat\n\nThe harbor crane inspection uses the phrase zephyr-beacon-check.\n");
@@ -106,38 +117,53 @@ test("with the option on, Clues search skips AI beats while Ordered still walks 
     });
     await page.goto(base, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__prompter && window.__prompter.ready);
-    assert.equal(await page.locator("#clues-beats-ordered-only").isChecked(), true);
+    assert.equal(await page.locator("#ordered-ai-beats-only").isChecked(), true);
 
-    await page.locator("#documents").setInputFiles([
-      path.join(root, "samples/talk-outline.md"),
-      beatsPath,
-    ]);
-    await page.waitForFunction(() => window.__prompter.fileCount() >= 2);
+    await page.locator("#documents").setInputFiles([path.join(root, "samples/talk-outline.md")]);
+    await page.waitForFunction(() => window.__prompter.fileCount() >= 1);
     await page.click("#open-prompts");
     await page.waitForFunction(() => document.querySelector(".app").classList.contains("is-live"));
-
-    const orderedFiles = await page.evaluate(() => window.__prompter.orderedStepTitles());
-    const orderedText = await page.evaluate(() => document.querySelector("#pane-ordered").innerText);
-    assert.ok(
-      /AI organized beats\.md|Harbor crane beat|zephyr-beacon-check/.test(orderedText)
-        || orderedFiles.some((title) => /Harbor crane beat|zephyr/i.test(title)),
-      `${orderedText}\n${orderedFiles.join(" | ")}`,
-    );
-
-    await page.fill("#clue-query", "zephyr-beacon-check");
-    await page.waitForFunction(() => document.querySelector("#pane-clues").innerText.length > 0);
-    const hiddenBeats = await page.evaluate(() => document.querySelector("#pane-clues").innerText);
-    assert.doesNotMatch(hiddenBeats, /AI organized beats\.md/);
-    assert.doesNotMatch(hiddenBeats, /zephyr-beacon-check/);
+    const fallback = await page.evaluate(() => ({
+      hint: document.querySelector("#ordered-beats-hint")?.textContent || "",
+      progress: document.querySelector(".step-progress")?.textContent || "",
+    }));
+    assert.match(fallback.hint, /AI organize/);
+    assert.match(fallback.progress, /talk-outline\.md/);
 
     await page.click("#open-setup");
-    await page.locator("#clues-beats-ordered-only").uncheck();
+    await page.locator("#documents").setInputFiles([beatsPath]);
+    await page.waitForFunction(() => window.__prompter.fileCount() >= 2);
     await page.click("#close-setup");
-    await page.waitForFunction(() => document.querySelector(".app").classList.contains("is-live") && !document.querySelector(".app").classList.contains("setup-open"));
-    await page.fill("#clue-query", "zephyr-beacon-check");
-    await page.waitForFunction(() => /zephyr-beacon-check|AI organized beats\.md/i.test(document.querySelector("#pane-clues").innerText));
-    const shownBeats = await page.evaluate(() => document.querySelector("#pane-clues").innerText);
-    assert.match(shownBeats, /AI organized beats\.md|zephyr-beacon-check/);
+    await page.waitForFunction(() => !document.querySelector(".app").classList.contains("setup-open"));
+    const beatsOnly = await page.evaluate(() => ({
+      hint: document.querySelector("#ordered-beats-hint")?.textContent || "",
+      progress: document.querySelector(".step-progress")?.textContent || "",
+      ordered: document.querySelector("#pane-ordered").innerText,
+      steps: window.__prompter.orderedStepTitles(),
+    }));
+    assert.equal(beatsOnly.hint, "");
+    assert.match(beatsOnly.progress, /AI organized beats\.md/);
+    assert.doesNotMatch(beatsOnly.progress, /talk-outline\.md/);
+    assert.match(beatsOnly.progress, /Step 1 of 1/);
+    assert.equal(beatsOnly.steps.length, 1);
+
+    await page.fill("#clue-query", "Riverside");
+    await page.waitForFunction(() => /Riverside/i.test(document.querySelector("#pane-clues").innerText));
+    const clues = await page.evaluate(() => document.querySelector("#pane-clues").innerText);
+    assert.match(clues, /talk-outline\.md|Riverside/);
+
+    await page.click("#open-setup");
+    await page.locator("#ordered-ai-beats-only").uncheck();
+    await page.click("#close-setup");
+    await page.waitForFunction(() => !document.querySelector(".app").classList.contains("setup-open"));
+    const allResources = await page.evaluate(() => ({
+      progress: document.querySelector(".step-progress")?.textContent || "",
+      steps: window.__prompter.orderedStepTitles().length,
+      stored: JSON.parse(localStorage.getItem("lp.settings") || "{}").orderedAiBeatsOnly,
+    }));
+    assert.equal(allResources.stored, false);
+    assert.ok(allResources.steps > 1, `steps ${allResources.steps}`);
+    assert.match(allResources.progress, /talk-outline\.md|AI organized beats\.md/);
     await context.close();
   } finally {
     if (browser) await browser.close();
