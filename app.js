@@ -1015,19 +1015,36 @@ function renderCluesGuidingPanel() {
 }
 
 function renderClues(pane) {
-  const bar = clueSearchBar();
+  const settings = loadSettings(localStorage);
+  const searchHidden = settings.cluesSearchHidden === true;
+  const bar = searchHidden ? null : clueSearchBar();
   const quiet = Boolean(state.live && !state.listening);
-  bar.classList.toggle("is-primary", quiet);
-  const input = bar.querySelector("input");
-  input.placeholder = quiet ? "Type a topic" : "Search your notes";
-  const focused = document.activeElement === input;
-  const start = input.selectionStart;
-  const end = input.selectionEnd;
+  if (bar) bar.classList.toggle("is-primary", quiet);
+  const input = bar?.querySelector("input") || null;
+  if (input) input.placeholder = quiet ? "Type a topic" : "Search your notes";
+  const focused = Boolean(input && document.activeElement === input);
+  const start = input?.selectionStart;
+  const end = input?.selectionEnd;
   pane.replaceChildren();
   const head = document.createElement("div");
   head.className = "clues-head";
   const heading = document.createElement("h2");
   heading.textContent = "Clues";
+  const searchToggle = document.createElement("button");
+  searchToggle.type = "button";
+  searchToggle.id = "clues-search-toggle";
+  searchToggle.className = "secondary clues-search-toggle";
+  searchToggle.setAttribute("aria-pressed", String(!searchHidden));
+  searchToggle.setAttribute("aria-label", searchHidden ? "Show search" : "Hide search");
+  searchToggle.title = searchHidden ? "Show search" : "Hide search";
+  searchToggle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16.5 20.5 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  searchToggle.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const nextHidden = loadSettings(localStorage).cluesSearchHidden !== true;
+    saveSettings(localStorage, { cluesSearchHidden: nextHidden });
+    noteLibraryChanged();
+    renderPanes();
+  });
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.id = "clues-guiding-qs-toggle";
@@ -1049,7 +1066,7 @@ function renderClues(pane) {
     }
     renderPanes();
   });
-  head.append(heading, toggle, paneExpandButton("clues"));
+  head.append(heading, searchToggle, toggle, paneExpandButton("clues"));
   bindHeaderExpand(head, "clues");
   pane.append(head);
 
@@ -1064,7 +1081,7 @@ function renderClues(pane) {
     : quiet
       ? "Type a topic to search your notes"
       : "Matched to what you just said";
-  main.append(bar, kicker);
+  if (bar) main.append(bar, kicker);
   if (state.aiNudge && !state.aiNudgeHidden) {
     const nudge = document.createElement("div");
     nudge.className = "ai-nudge";
@@ -1085,7 +1102,6 @@ function renderClues(pane) {
   if (!state.materialStack.length) {
     const note = document.createElement("p");
     note.className = "pane-note";
-    const settings = loadSettings(localStorage);
     note.textContent = state.clueQuery.trim()
       ? "No notes match that search."
       : quiet
@@ -1109,7 +1125,7 @@ function renderClues(pane) {
   applyGuidingSplit(layout);
   pane.append(layout);
   applyPaneExpand();
-  if (focused) {
+  if (focused && input) {
     input.focus();
     if (start != null && end != null) input.setSelectionRange(start, end);
   }

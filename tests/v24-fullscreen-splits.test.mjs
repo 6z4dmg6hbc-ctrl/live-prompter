@@ -92,8 +92,8 @@ test("the v26 shell adds optional full screen and pane splitters", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-  assert.match(html, /v29/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v29"/);
+  assert.match(html, /v30/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v30"/);
   assert.match(sw, /lib\/layout\.js/);
   assert.match(html, /id="toggle-fullscreen"/);
   assert.match(html, /Full screen/);
