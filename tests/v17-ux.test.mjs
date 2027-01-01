@@ -66,7 +66,7 @@ test("export buttons appear once, webhook fields save on input, and the shell is
   assert.match(html, /id="clues-include-sets"/);
   assert.match(app, /bot-webhook-url"\)\?\.addEventListener\("input"/);
   assert.match(app, /bot-webhook-key"\)\?\.addEventListener\("input"/);
-  assert.match(html, /v28/);
+  assert.match(html, /v29/);
 });
 
 test("AI organize ingests pasted Ordered notes, a fresh session resets, and sets can be combined", async () => {

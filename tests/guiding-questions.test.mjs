@@ -237,7 +237,7 @@ test("Setup and Clues markup include the guiding questions controls", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   assert.match(html, /id="include-guiding-questions"/);
   assert.match(html, /Include AI guiding questions/);
-  assert.match(html, /right side of Clues/);
+  assert.match(html, /beside or below the Clues cards/);
   assert.doesNotMatch(html, /right side of Ordered and Clues/);
   assert.match(app, /includeGuidingQuestions/);
   assert.match(app, /guidingQuestions/);
@@ -246,7 +246,7 @@ test("Setup and Clues markup include the guiding questions controls", () => {
   assert.doesNotMatch(app, /id = "guiding-qs-toggle"/);
   assert.match(readme, /includeGuidingQuestions/);
   assert.match(readme, /guidingQuestions/);
-  assert.match(readme, /right of Clues/);
+  assert.match(readme, /beside or below the Clues cards/);
   assert.doesNotMatch(readme, /On the Ordered pane, \*\*Guiding Qs\*\*/);
 });
 

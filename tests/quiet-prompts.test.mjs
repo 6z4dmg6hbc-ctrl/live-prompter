@@ -91,7 +91,8 @@ test("prompts open without the microphone, and listening can turn on without los
       strip: document.querySelector("#listening-off").hidden,
       stripText: document.querySelector("#listening-off").innerText,
       setupBg: getComputedStyle(document.querySelector("#open-setup")).backgroundColor,
-      hearingButton: document.querySelector("#hearing-listen").textContent,
+      hearingHidden: document.querySelector("#hearing-listen").hidden
+        || getComputedStyle(document.querySelector("#hearing-listen")).display === "none",
       listenLabel: document.querySelector("#listen").textContent,
       quietHidden: getComputedStyle(document.querySelector("#open-prompts")).display === "none",
       ordered: document.querySelector("#pane-ordered").innerText,
@@ -108,7 +109,7 @@ test("prompts open without the microphone, and listening can turn on without los
     assert.equal(opened.mode, "Listening off");
     assert.equal(opened.strip, false);
     assert.match(opened.stripText, /Listening off/);
-    assert.equal(opened.hearingButton, "Start listening");
+    assert.equal(opened.hearingHidden, true);
     assert.equal(opened.listenLabel, "Start listening");
     assert.equal(opened.quietHidden, true);
     assert.notEqual(opened.setupBg, "rgb(224, 168, 74)");
@@ -130,7 +131,7 @@ test("prompts open without the microphone, and listening can turn on without los
     }));
     assert.ok(searched.hits > 0, searched.clues.slice(0, 240));
 
-    await page.click("#hearing-listen");
+    await page.click("#listen");
     await page.waitForFunction(() => document.querySelector("#listen").textContent === "Stop");
     const listening = await page.evaluate(() => ({
       mic: window.__mic,

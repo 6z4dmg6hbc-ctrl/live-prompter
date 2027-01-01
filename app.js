@@ -29,6 +29,7 @@ import { splitMarkdownBold } from "./lib/display.js";
 import {
   DEFAULT_GUIDING_SPLIT,
   DEFAULT_ORDERED_SPLIT,
+  GUIDING_COLLAPSED_KEY,
   GUIDING_SPLIT_KEY,
   GUIDING_SPLIT_MAX,
   GUIDING_SPLIT_MIN,
@@ -36,9 +37,14 @@ import {
   ORDERED_SPLIT_MAX,
   ORDERED_SPLIT_MIN,
   fullscreenButtonLabel,
-  readSplit,
-  resetSplit,
-  writeSplit,
+  layoutOrientation,
+  readFlag,
+  readOrientedSplit,
+  readPaneExpand,
+  resetOrientedSplit,
+  writeFlag,
+  writeOrientedSplit,
+  writePaneExpand,
 } from "./lib/layout.js";
 import { createSet, deleteSet, listFiles, listSets, openDb, putSet, saveSession, setLane } from "./lib/db.js";
 import {
@@ -168,6 +174,8 @@ const state = {
   nativeFullscreen: false,
   orderedSplit: DEFAULT_ORDERED_SPLIT,
   guidingSplit: DEFAULT_GUIDING_SPLIT,
+  expandedPane: "",
+  guidingCollapsed: false,
 };
 
 function readPins() {
@@ -279,7 +287,9 @@ function renderChrome() {
     toggleFullscreen.setAttribute("aria-pressed", String(fullscreenOn));
   }
   const exitFullscreen = $("exit-fullscreen");
-  if (exitFullscreen) exitFullscreen.hidden = !fullscreenOn;
+  if (exitFullscreen) exitFullscreen.hidden = true;
+  const hearingListen = $("hearing-listen");
+  if (hearingListen) hearingListen.hidden = Boolean(state.live);
   const settingsPanel = $("settings-panel");
   if (settingsPanel) settingsPanel.hidden = !state.settingsOpen;
   const button = $("listen");
@@ -880,14 +890,62 @@ function cluesGuidingBadgeCount() {
   );
 }
 
+function paneExpandButton(pane) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary pane-expand";
+  button.dataset.pane = pane;
+  const expanded = state.expandedPane === pane;
+  button.textContent = expanded ? "Restore" : "Expand";
+  button.setAttribute("aria-pressed", String(expanded));
+  button.setAttribute("aria-label", expanded ? `Restore ${pane}` : `Expand ${pane}`);
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    togglePaneExpand(pane);
+  });
+  return button;
+}
+
+function bindHeaderExpand(head, pane) {
+  if (!head) return;
+  let lastTap = 0;
+  head.addEventListener("click", (event) => {
+    if (event.target.closest("button, a, input")) return;
+    const now = Date.now();
+    if (now - lastTap < 340) {
+      event.preventDefault();
+      togglePaneExpand(pane);
+    }
+    lastTap = now;
+  });
+}
+
 function renderCluesGuidingPanel() {
   const panel = document.createElement("aside");
   panel.id = "clues-guiding-qs-panel";
   panel.className = "guiding-qs-panel clues-guiding-qs-panel";
   panel.hidden = !guidingPanelOpen();
+  panel.classList.toggle("is-collapsed", Boolean(state.guidingCollapsed && guidingPanelOpen()));
+  const head = document.createElement("div");
+  head.className = "guiding-qs-head";
   const title = document.createElement("h3");
   title.textContent = "Guiding questions";
-  panel.append(title);
+  const collapse = document.createElement("button");
+  collapse.type = "button";
+  collapse.id = "clues-guiding-qs-collapse";
+  collapse.className = "secondary pane-collapse";
+  collapse.textContent = state.guidingCollapsed ? "Show" : "Collapse";
+  collapse.setAttribute("aria-expanded", String(!state.guidingCollapsed));
+  collapse.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setGuidingCollapsed(!state.guidingCollapsed);
+  });
+  head.append(title, collapse, paneExpandButton("guiding"));
+  bindHeaderExpand(head, "guiding");
+  panel.append(head);
+  const body = document.createElement("div");
+  body.className = "guiding-qs-body";
+  panel.append(body);
   const groups = rankGuidingBeatsForClues(currentSetGuidingQuestions(), {
     cards: state.materialStack,
     speech: transcriptNow() || state.clueQuery,
@@ -896,7 +954,7 @@ function renderCluesGuidingPanel() {
     const empty = document.createElement("p");
     empty.className = "guiding-qs-empty pane-note";
     empty.textContent = "No guiding questions yet. Turn on Include AI guiding questions in Setup, then tap AI organize into beats.";
-    panel.append(empty);
+    body.append(empty);
     const setup = document.createElement("button");
     setup.type = "button";
     setup.className = "secondary";
@@ -907,7 +965,7 @@ function renderCluesGuidingPanel() {
       state.setupOpen = true;
       renderChrome();
     });
-    panel.append(setup);
+    body.append(setup);
     if (botPrepReady({ health: state.aiHealth, webhookUrl: readWebhookUrl(), webhookKey: readWebhookKey() }) || currentPrepAiMode() === "xai") {
       const generate = document.createElement("button");
       generate.type = "button";
@@ -920,7 +978,7 @@ function renderCluesGuidingPanel() {
         if (toggle) toggle.checked = true;
         organizeOrderedWithAi();
       });
-      panel.append(generate);
+      body.append(generate);
     }
     return panel;
   }
@@ -951,7 +1009,7 @@ function renderCluesGuidingPanel() {
       list.append(item);
     }
     section.append(list);
-    panel.append(section);
+    body.append(section);
   }
   return panel;
 }
@@ -984,10 +1042,15 @@ function renderClues(pane) {
     toggle.append(badge);
   }
   toggle.addEventListener("click", () => {
-    writeGuidingPanelOpen(localStorage, !guidingPanelOpen());
+    const next = !guidingPanelOpen();
+    writeGuidingPanelOpen(localStorage, next);
+    if (!next && state.expandedPane === "guiding") {
+      state.expandedPane = writePaneExpand(localStorage, "");
+    }
     renderPanes();
   });
-  head.append(heading, toggle);
+  head.append(heading, toggle, paneExpandButton("clues"));
+  bindHeaderExpand(head, "clues");
   pane.append(head);
 
   const layout = document.createElement("div");
@@ -1039,10 +1102,13 @@ function renderClues(pane) {
   }
   const guidingOpen = guidingPanelOpen();
   layout.append(main);
-  if (guidingOpen) layout.append(createGuidingSplitHandle());
+  if (guidingOpen && !state.guidingCollapsed && state.expandedPane !== "clues") {
+    layout.append(createGuidingSplitHandle());
+  }
   layout.append(renderCluesGuidingPanel());
   applyGuidingSplit(layout);
   pane.append(layout);
+  applyPaneExpand();
   if (focused) {
     input.focus();
     if (start != null && end != null) input.setSelectionRange(start, end);
@@ -1157,7 +1223,8 @@ function renderOrdered(pane) {
   head.className = "ordered-head";
   const heading = document.createElement("h2");
   heading.textContent = "Ordered";
-  head.append(heading);
+  head.append(heading, paneExpandButton("ordered"));
+  bindHeaderExpand(head, "ordered");
   pane.append(head);
   if (!state.steps.length) {
     const layout = document.createElement("div");
@@ -1254,45 +1321,128 @@ function renderPanes() {
   renderOrdered($("pane-ordered"));
   renderClues($("pane-clues"));
   applyOrderedSplit();
+  applyPaneExpand();
   renderAdvanceSettings();
   renderChrome();
 }
 
+function currentLayoutOrientation() {
+  return layoutOrientation(window.innerWidth, window.innerHeight);
+}
+
 function currentOrderedSplit() {
-  return readSplit(localStorage, ORDERED_SPLIT_KEY, ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT);
+  return readOrientedSplit(
+    localStorage,
+    ORDERED_SPLIT_KEY,
+    currentLayoutOrientation(),
+    ORDERED_SPLIT_MIN,
+    ORDERED_SPLIT_MAX,
+    DEFAULT_ORDERED_SPLIT,
+  );
 }
 
 function currentGuidingSplit() {
-  return readSplit(localStorage, GUIDING_SPLIT_KEY, GUIDING_SPLIT_MIN, GUIDING_SPLIT_MAX, DEFAULT_GUIDING_SPLIT);
+  return readOrientedSplit(
+    localStorage,
+    GUIDING_SPLIT_KEY,
+    currentLayoutOrientation(),
+    GUIDING_SPLIT_MIN,
+    GUIDING_SPLIT_MAX,
+    DEFAULT_GUIDING_SPLIT,
+  );
 }
 
 function applyOrderedSplit(value = currentOrderedSplit()) {
-  const next = writeSplit(localStorage, ORDERED_SPLIT_KEY, value, ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT);
+  const next = writeOrientedSplit(
+    localStorage,
+    ORDERED_SPLIT_KEY,
+    currentLayoutOrientation(),
+    value,
+    ORDERED_SPLIT_MIN,
+    ORDERED_SPLIT_MAX,
+    DEFAULT_ORDERED_SPLIT,
+  );
   state.orderedSplit = next;
   const panes = $("panes");
   if (panes) panes.style.setProperty("--ordered-split", `${next}%`);
   const handle = $("pane-split-ordered");
-  if (handle) handle.setAttribute("aria-valuenow", String(next));
+  if (handle) {
+    handle.setAttribute("aria-valuenow", String(next));
+    handle.setAttribute("aria-orientation", panesAreStacked() ? "horizontal" : "vertical");
+  }
   return next;
 }
 
 function applyGuidingSplit(layout = document.querySelector(".clues-layout"), value = currentGuidingSplit()) {
-  const next = writeSplit(localStorage, GUIDING_SPLIT_KEY, value, GUIDING_SPLIT_MIN, GUIDING_SPLIT_MAX, DEFAULT_GUIDING_SPLIT);
+  const next = writeOrientedSplit(
+    localStorage,
+    GUIDING_SPLIT_KEY,
+    currentLayoutOrientation(),
+    value,
+    GUIDING_SPLIT_MIN,
+    GUIDING_SPLIT_MAX,
+    DEFAULT_GUIDING_SPLIT,
+  );
   state.guidingSplit = next;
   if (layout) layout.style.setProperty("--guiding-split", `${next}%`);
   const handle = document.getElementById("pane-split-guiding");
-  if (handle) handle.setAttribute("aria-valuenow", String(next));
+  if (handle) {
+    handle.setAttribute("aria-valuenow", String(next));
+    handle.setAttribute("aria-orientation", cluesAreStacked() ? "horizontal" : "vertical");
+  }
   return next;
 }
 
 function resetOrderedSplit() {
-  resetSplit(localStorage, ORDERED_SPLIT_KEY, DEFAULT_ORDERED_SPLIT);
+  resetOrientedSplit(localStorage, ORDERED_SPLIT_KEY, currentLayoutOrientation(), DEFAULT_ORDERED_SPLIT);
   applyOrderedSplit(DEFAULT_ORDERED_SPLIT);
 }
 
 function resetGuidingSplit() {
-  resetSplit(localStorage, GUIDING_SPLIT_KEY, DEFAULT_GUIDING_SPLIT);
+  resetOrientedSplit(localStorage, GUIDING_SPLIT_KEY, currentLayoutOrientation(), DEFAULT_GUIDING_SPLIT);
   applyGuidingSplit(document.querySelector(".clues-layout"), DEFAULT_GUIDING_SPLIT);
+}
+
+function panesAreStacked() {
+  return window.matchMedia("(max-width: 699px) and (orientation: portrait)").matches;
+}
+
+function cluesAreStacked() {
+  return window.matchMedia("(max-width: 699px)").matches;
+}
+
+function handleIsHorizontal(handle) {
+  if (!handle) return false;
+  const rect = handle.getBoundingClientRect();
+  return rect.width > rect.height + 8;
+}
+
+function setGuidingCollapsed(on) {
+  state.guidingCollapsed = writeFlag(localStorage, GUIDING_COLLAPSED_KEY, on);
+  if (state.guidingCollapsed && state.expandedPane === "guiding") {
+    state.expandedPane = writePaneExpand(localStorage, "");
+  }
+  renderPanes();
+}
+
+function togglePaneExpand(pane) {
+  const next = state.expandedPane === pane ? "" : pane;
+  if (next === "guiding") {
+    writeGuidingPanelOpen(localStorage, true);
+    state.guidingCollapsed = writeFlag(localStorage, GUIDING_COLLAPSED_KEY, false);
+  }
+  state.expandedPane = writePaneExpand(localStorage, next);
+  renderPanes();
+}
+
+function applyPaneExpand() {
+  const panes = $("panes");
+  const app = document.querySelector(".app");
+  const expanded = state.expandedPane || "";
+  if (panes) panes.dataset.expanded = expanded;
+  if (app) app.dataset.expandedPane = expanded;
+  const orderedHandle = $("pane-split-ordered");
+  if (orderedHandle) orderedHandle.hidden = Boolean(expanded);
 }
 
 function createGuidingSplitHandle() {
@@ -1301,7 +1451,7 @@ function createGuidingSplitHandle() {
   handle.className = "pane-split pane-split-guiding";
   handle.setAttribute("role", "separator");
   handle.tabIndex = 0;
-  handle.setAttribute("aria-orientation", "vertical");
+  handle.setAttribute("aria-orientation", cluesAreStacked() ? "horizontal" : "vertical");
   handle.setAttribute("aria-label", "Resize Clues and Guiding questions");
   handle.setAttribute("aria-valuemin", String(GUIDING_SPLIT_MIN));
   handle.setAttribute("aria-valuemax", String(GUIDING_SPLIT_MAX));
@@ -1311,6 +1461,12 @@ function createGuidingSplitHandle() {
       const layout = handle.parentElement;
       if (!layout) return;
       const rect = layout.getBoundingClientRect();
+      if (handleIsHorizontal(handle)) {
+        if (!rect.height) return;
+        const pct = ((rect.bottom - event.clientY) / rect.height) * 100;
+        applyGuidingSplit(layout, pct);
+        return;
+      }
       if (!rect.width) return;
       const pct = ((rect.right - event.clientX) / rect.width) * 100;
       applyGuidingSplit(layout, pct);
@@ -1348,9 +1504,11 @@ function bindSplitHandle(handle, { onDrag, onReset, onNudge, invertArrows = fals
     onReset();
   });
   handle.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const horizontal = handleIsHorizontal(handle);
+    const keys = horizontal ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+    if (!keys.includes(event.key)) return;
     event.preventDefault();
-    const direction = event.key === "ArrowRight" ? 1 : -1;
+    const direction = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
     onNudge(invertArrows ? -direction * 2 : direction * 2);
   });
 }
@@ -1390,13 +1548,22 @@ function setFullscreen(on) {
 function bindPaneLayout() {
   state.orderedSplit = currentOrderedSplit();
   state.guidingSplit = currentGuidingSplit();
+  state.guidingCollapsed = readFlag(localStorage, GUIDING_COLLAPSED_KEY, false);
+  state.expandedPane = readPaneExpand(localStorage);
   applyOrderedSplit(state.orderedSplit);
+  applyPaneExpand();
   const orderedHandle = $("pane-split-ordered");
   bindSplitHandle(orderedHandle, {
     onDrag(event) {
       const panes = $("panes");
       if (!panes) return;
       const rect = panes.getBoundingClientRect();
+      if (handleIsHorizontal(orderedHandle)) {
+        if (!rect.height) return;
+        const pct = ((event.clientY - rect.top) / rect.height) * 100;
+        applyOrderedSplit(pct);
+        return;
+      }
       if (!rect.width) return;
       const pct = ((event.clientX - rect.left) / rect.width) * 100;
       applyOrderedSplit(pct);
@@ -1406,6 +1573,13 @@ function bindPaneLayout() {
       applyOrderedSplit(currentOrderedSplit() + delta);
     },
   });
+  const refreshSplits = () => {
+    applyOrderedSplit(currentOrderedSplit());
+    applyGuidingSplit();
+    applyPaneExpand();
+  };
+  window.addEventListener("resize", refreshSplits);
+  window.addEventListener("orientationchange", refreshSplits);
 }
 
 function filesForList(list) {

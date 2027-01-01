@@ -10,8 +10,15 @@ import {
   ORDERED_SPLIT_MAX,
   ORDERED_SPLIT_MIN,
   clampSplit,
+  layoutOrientation,
+  readOrientedSplit,
+  readPaneExpand,
   readSplit,
+  resetOrientedSplit,
   resetSplit,
+  splitStorageKey,
+  writeOrientedSplit,
+  writePaneExpand,
   writeSplit,
 } from "../lib/layout.js";
 
@@ -63,4 +70,42 @@ test("custom pane splits persist in localStorage and reset to defaults", () => {
   assert.equal(readSplit(storage, ORDERED_SPLIT_KEY, ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT), 50);
   assert.equal(resetSplit(storage, GUIDING_SPLIT_KEY, DEFAULT_GUIDING_SPLIT), 38);
   assert.equal(readSplit(storage, GUIDING_SPLIT_KEY, GUIDING_SPLIT_MIN, GUIDING_SPLIT_MAX, DEFAULT_GUIDING_SPLIT), 38);
+});
+
+test("split sizes persist separately for portrait and landscape", () => {
+  const storage = memoryStorage();
+  assert.equal(layoutOrientation(390, 844), "portrait");
+  assert.equal(layoutOrientation(844, 390), "landscape");
+  assert.equal(splitStorageKey(ORDERED_SPLIT_KEY, "portrait"), "lp.orderedSplit.portrait");
+
+  writeOrientedSplit(storage, ORDERED_SPLIT_KEY, "portrait", 64, ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT);
+  writeOrientedSplit(storage, ORDERED_SPLIT_KEY, "landscape", 40, ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT);
+
+  assert.equal(
+    readOrientedSplit(storage, ORDERED_SPLIT_KEY, "portrait", ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT),
+    64,
+  );
+  assert.equal(
+    readOrientedSplit(storage, ORDERED_SPLIT_KEY, "landscape", ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT),
+    40,
+  );
+
+  resetOrientedSplit(storage, ORDERED_SPLIT_KEY, "portrait", DEFAULT_ORDERED_SPLIT);
+  assert.equal(
+    readOrientedSplit(storage, ORDERED_SPLIT_KEY, "portrait", ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT),
+    50,
+  );
+  assert.equal(
+    readOrientedSplit(storage, ORDERED_SPLIT_KEY, "landscape", ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT),
+    40,
+  );
+});
+
+test("pane expand state stores only a known pane id", () => {
+  const storage = memoryStorage();
+  assert.equal(readPaneExpand(storage), "");
+  assert.equal(writePaneExpand(storage, "guiding"), "guiding");
+  assert.equal(readPaneExpand(storage), "guiding");
+  assert.equal(writePaneExpand(storage, "nope"), "");
+  assert.equal(readPaneExpand(storage), "");
 });

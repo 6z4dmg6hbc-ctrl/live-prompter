@@ -190,9 +190,9 @@ test("the shell is v26 and Setup offers Include AI guiding questions for Clues",
   const html = (await import("node:fs")).readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = (await import("node:fs")).readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   assert.match(html, /Include AI guiding questions/);
-  assert.match(html, /right side of Clues/);
+  assert.match(html, /beside or below the Clues cards/);
   assert.doesNotMatch(html, /right side of Ordered and Clues/);
-  assert.match(html, /v28/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
+  assert.match(html, /v29/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v29"/);
   assert.match(sw, /lib\/guiding\.js/);
 });

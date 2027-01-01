@@ -99,7 +99,7 @@ test("service worker precaches the shell and never caches API calls", () => {
   assert.match(app, /wakeLock/);
   assert.match(app, /navigator\.share/);
   assert.doesNotMatch(html, /(?:href|src)="\//);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v29"/);
   assert.match(sw, /SKIP_WAITING/);
   assert.match(html, /id="settings-panel"/);
   assert.match(html, /id="update-app"/);
@@ -193,7 +193,7 @@ test("service worker precaches the shell and never caches API calls", () => {
   assert.doesNotMatch(app, /\bapiKey\b|\bpromptMode\b|\bfrequencySec\b|settings\.baseUrl/);
   assert.match(css, /grid-template-columns:\s*minmax\(0,\s*var\(--ordered-split/);
   assert.match(css, /@media \(max-width: 699px\) and \(orientation: portrait\)/);
-  assert.match(css, /grid-template-rows:\s*1fr 1fr/);
+  assert.match(css, /grid-template-rows:\s*minmax\(0, var\(--ordered-split/);
   assert.match(html, /id="ordered-settings"/);
   assert.match(html, /id="advance-speak"/);
   assert.match(html, /id="advance-timed"/);

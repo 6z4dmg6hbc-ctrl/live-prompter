@@ -92,8 +92,8 @@ test("the v26 shell adds optional full screen and pane splitters", () => {
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-  assert.match(html, /v28/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
+  assert.match(html, /v29/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v29"/);
   assert.match(sw, /lib\/layout\.js/);
   assert.match(html, /id="toggle-fullscreen"/);
   assert.match(html, /Full screen/);
@@ -140,7 +140,6 @@ test("full screen stays off by default, toggles cleanly, and Escape exits", asyn
       fullscreen: document.querySelector(".app").classList.contains("is-fullscreen"),
       toggle: document.querySelector("#toggle-fullscreen")?.textContent || "",
       masthead: getComputedStyle(document.querySelector(".masthead")).display !== "none",
-      exit: document.querySelector("#exit-fullscreen")?.textContent || "",
       exitVisible: document.querySelector("#exit-fullscreen")?.hidden === false
         && getComputedStyle(document.querySelector("#exit-fullscreen")).display !== "none",
       listen: document.querySelector("#listen")?.textContent || "",
@@ -149,8 +148,7 @@ test("full screen stays off by default, toggles cleanly, and Escape exits", asyn
     assert.equal(on.fullscreen, true);
     assert.match(on.toggle, /Exit full screen/);
     assert.equal(on.masthead, false);
-    assert.equal(on.exit, "Exit full screen");
-    assert.equal(on.exitVisible, true);
+    assert.equal(on.exitVisible, false);
     assert.equal(on.listenVisible, true);
     await page.screenshot({ path: `${shots}/ipad-fullscreen-on.png` });
 
@@ -167,7 +165,7 @@ test("full screen stays off by default, toggles cleanly, and Escape exits", asyn
 
     await page.click("#toggle-fullscreen");
     await page.waitForFunction(() => document.querySelector(".app").classList.contains("is-fullscreen"));
-    await page.click("#exit-fullscreen");
+    await page.click("#toggle-fullscreen");
     await page.waitForFunction(() => !document.querySelector(".app").classList.contains("is-fullscreen"));
     await context.close();
   } finally {
