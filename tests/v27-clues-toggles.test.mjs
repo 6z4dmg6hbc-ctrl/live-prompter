@@ -116,8 +116,8 @@ test("the v27 shell adds toggleable semantic Clues and synonym triggers", () => 
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  assert.match(html, /v28/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
+  assert.match(html, /v29/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v29"/);
   assert.match(html, /id="include-trigger-keywords"/);
   assert.match(html, /Include synonym/);
   assert.match(html, /id="settings-semantic-clues"/);
@@ -608,7 +608,7 @@ test("Prep and Settings expose the new Clues toggles on iPhone and iPad", async 
     assert.equal(storedSettings.semanticClues, true);
     assert.equal(storedSettings.useTriggerKeywords, true);
     const version = await iphone.page.locator("#app-version").textContent();
-    assert.equal(version, "v28");
+    assert.equal(version, "v29");
     await iphone.page.screenshot({ path: path.join(shots, "v27-iphone-settings-toggles.png"), fullPage: true });
     await iphone.context.close();
 

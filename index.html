@@ -46,7 +46,7 @@
         <section class="setup-group" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Settings</h2>
           <p class="hint">Pull the latest Live Prompter and reload. Saved sets, notes, and settings stay on this device.</p>
-          <p id="app-version" class="app-version">v28</p>
+          <p id="app-version" class="app-version">v29</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="update-app">Update app</button>
             <button type="button" class="secondary" id="settings-speech">Listening &amp; speech</button>
@@ -194,7 +194,7 @@
               <input id="include-guiding-questions" type="checkbox">
               <span>Include AI guiding questions</span>
             </label>
-            <p class="hint">Optional. When this is on, AI organize also writes guiding questions for each Ordered beat. You can show or hide them on the right side of Clues.</p>
+            <p class="hint">Optional. When this is on, AI organize also writes guiding questions for each Ordered beat. You can show or hide them beside or below the Clues cards.</p>
             <label class="clue-toggle">
               <input id="include-trigger-keywords" type="checkbox">
               <span>Include synonym &amp; bilingual triggers</span>
@@ -482,7 +482,7 @@
         <p id="transcript-interim"></p>
         <div id="listening-off" class="listening-off" hidden>
           <p>Listening off</p>
-          <button type="button" id="hearing-listen">Start listening</button>
+          <button type="button" id="hearing-listen" hidden>Start listening</button>
         </div>
         <p id="offline-listen-notice" class="offline-listen-notice" hidden></p>
       </section>

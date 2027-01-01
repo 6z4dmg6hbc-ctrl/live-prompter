@@ -113,8 +113,8 @@ test("the v26 shell no longer uses a device xAI key for Direct xAI API and live 
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const ai = readFileSync(new URL("../lib/ai.js", import.meta.url), "utf8");
-  assert.match(html, /v28/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v28"/);
+  assert.match(html, /v29/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v29"/);
   assert.match(html, /id="prep-ai-xai"/);
   assert.match(html, /id="live-ai-assist"/);
   assert.match(html, /id="live-ai-assist-note"/);
@@ -357,7 +357,7 @@ test("Setup unlocks Direct xAI API and live AI assist when the server key is con
       xaiDisabled: document.querySelector("#prep-ai-xai")?.disabled === true,
       liveDisabled: document.querySelector("#live-ai-assist")?.disabled === true,
     }));
-    assert.equal(locked.version, "v28");
+    assert.equal(locked.version, "v29");
     assert.equal(locked.xaiDisabled, true);
     assert.equal(locked.liveDisabled, true);
 
