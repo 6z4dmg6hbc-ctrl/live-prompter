@@ -436,6 +436,8 @@ function renderAdvanceSettings() {
   $("clues-own").setAttribute("aria-checked", String(settings.cluesMaterial === "own"));
   $("clues-sources").hidden = settings.cluesMaterial !== "own";
   $("clues-auto").checked = settings.cluesAutoSearch !== false;
+  if ($("clues-beats-ordered-only")) $("clues-beats-ordered-only").checked = settings.cluesBeatsOrderedOnly === true;
+  if ($("settings-clues-beats-ordered-only")) $("settings-clues-beats-ordered-only").checked = settings.cluesBeatsOrderedOnly === true;
   const useTriggers = $("use-trigger-keywords");
   if (useTriggers) useTriggers.checked = settings.useTriggerKeywords === true;
   $("clues-focus-said").setAttribute("aria-checked", String(settings.cluesFocus === "said"));
@@ -528,6 +530,7 @@ function clueChunksForSearch(settings = loadSettings(localStorage)) {
     cluesMaterial: settings.cluesMaterial,
     orderedChunks: state.chunks,
     ownChunks: state.cluesChunks,
+    beatsOrderedOnly: settings.cluesBeatsOrderedOnly === true,
   });
   if (settings.useTriggerKeywords !== true) return chunks;
   const triggers = currentBeatTriggers();
@@ -2024,6 +2027,8 @@ function applySettingsToForm() {
   if ($("settings-use-trigger-keywords")) $("settings-use-trigger-keywords").checked = settings.useTriggerKeywords === true;
   if ($("semantic-clues")) $("semantic-clues").checked = settings.semanticClues === true;
   if ($("settings-semantic-clues")) $("settings-semantic-clues").checked = settings.semanticClues === true;
+  if ($("clues-beats-ordered-only")) $("clues-beats-ordered-only").checked = settings.cluesBeatsOrderedOnly === true;
+  if ($("settings-clues-beats-ordered-only")) $("settings-clues-beats-ordered-only").checked = settings.cluesBeatsOrderedOnly === true;
 }
 
 function syncListeningState() {
@@ -3075,6 +3080,27 @@ $("clues-auto").addEventListener("change", () => {
   saveSettings(localStorage, { cluesAutoSearch: $("clues-auto").checked });
   applyClueResults();
   renderPanes();
+});
+
+function saveBeatsOrderedOnly(checked) {
+  saveSettings(localStorage, { cluesBeatsOrderedOnly: checked === true });
+  attachedClueChunks = null;
+  attachedClueSource = null;
+  state.materialStack = [];
+  state.semanticMatch = null;
+  noteLibraryChanged();
+  applyClueResults();
+  renderPanes();
+}
+
+$("clues-beats-ordered-only")?.addEventListener("change", () => {
+  saveBeatsOrderedOnly($("clues-beats-ordered-only").checked);
+  if ($("settings-clues-beats-ordered-only")) $("settings-clues-beats-ordered-only").checked = $("clues-beats-ordered-only").checked;
+});
+
+$("settings-clues-beats-ordered-only")?.addEventListener("change", () => {
+  saveBeatsOrderedOnly($("settings-clues-beats-ordered-only").checked);
+  if ($("clues-beats-ordered-only")) $("clues-beats-ordered-only").checked = $("settings-clues-beats-ordered-only").checked;
 });
 
 $("clues-focus-said").addEventListener("click", () => {

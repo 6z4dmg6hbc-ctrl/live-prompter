@@ -46,7 +46,7 @@
         <section class="setup-group" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Settings</h2>
           <p class="hint">Pull the latest Live Prompter and reload. Saved sets, notes, and settings stay on this device.</p>
-          <p id="app-version" class="app-version">v30</p>
+          <p id="app-version" class="app-version">v31</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="update-app">Update app</button>
             <button type="button" class="secondary" id="settings-speech">Listening &amp; speech</button>
@@ -84,6 +84,11 @@
             <span>Use synonym &amp; bilingual triggers</span>
           </label>
           <p class="hint">When this is on, saved Prep trigger keywords help Clues match paraphrases and English/Russian synonyms instantly on this device.</p>
+          <label class="clue-toggle">
+            <input id="settings-clues-beats-ordered-only" type="checkbox">
+            <span>Show AI beats only in Ordered</span>
+          </label>
+          <p class="hint">When this is on, AI organized beats stay in Ordered and Clues uses only the original notes, files, and links.</p>
         </section>
         <section class="setup-group" aria-labelledby="settings-webhook-heading">
           <h2 id="settings-webhook-heading">Grok Bot webhook</h2>
@@ -291,6 +296,11 @@
               <input id="use-trigger-keywords" type="checkbox">
               <span>Use synonym &amp; bilingual triggers</span>
             </label>
+            <label class="clue-toggle">
+              <input id="clues-beats-ordered-only" type="checkbox">
+              <span>Show AI beats only in Ordered</span>
+            </label>
+            <p class="hint">When this is on, AI organized beats stay in Ordered and Clues uses only the original notes, files, and links.</p>
             <div class="advance-choice" role="radiogroup" aria-label="Clues focus">
               <button type="button" id="clues-focus-said" role="radio" aria-checked="false">Just what I said</button>
               <button type="button" id="clues-focus-context" role="radio" aria-checked="true">Recent context</button>

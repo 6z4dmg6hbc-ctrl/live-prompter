@@ -28,15 +28,15 @@ async function waitForServer() {
     }
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  throw new Error("v30 server did not start");
+  throw new Error("v31 server did not start");
 }
 
-test("the v30 shell can hide the Clues search bar and syncs that choice", () => {
+test("the v31 shell can hide the Clues search bar and syncs that choice", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /v30/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v30"/);
+  assert.match(html, /v31/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v31"/);
   assert.match(app, /clues-search-toggle/);
   assert.match(app, /cluesSearchHidden/);
 
