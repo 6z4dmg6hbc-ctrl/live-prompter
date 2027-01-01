@@ -65,7 +65,7 @@ async function waitForServer() {
     }
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  throw new Error("v30 server did not start");
+  throw new Error("v31 server did not start");
 }
 
 async function openApp(browser, { deviceName = "iPhone 15", aiConfigured = true, savedKey = "" } = {}) {
@@ -110,15 +110,15 @@ async function openApp(browser, { deviceName = "iPhone 15", aiConfigured = true,
   return { context, page };
 }
 
-test("the v30 shell hides the device xAI key and uses only the server key", () => {
+test("the v31 shell hides the device xAI key and uses only the server key", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const ai = readFileSync(new URL("../lib/ai.js", import.meta.url), "utf8");
   const grok = readFileSync(new URL("../lib/grok-stt.js", import.meta.url), "utf8");
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-  assert.match(html, /v30/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v30"/);
+  assert.match(html, /v31/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v31"/);
   assert.doesNotMatch(html, /id="settings-xai-key"/);
   assert.doesNotMatch(html, /id="xai-key"/);
   assert.doesNotMatch(html, /id="settings-xai-key-toggle"/);
@@ -309,7 +309,7 @@ test("Settings and Setup hide the xAI key and disable AI when the server key is 
       status: document.querySelector("#ai-status")?.textContent || "",
       webhook: Boolean(document.querySelector("#bot-webhook-url") && document.querySelector("#bot-webhook-key")),
     }));
-    assert.equal(locked.version, "v30");
+    assert.equal(locked.version, "v31");
     assert.equal(locked.xaiDisabled, true);
     assert.equal(locked.liveDisabled, true);
     assert.equal(locked.semanticDisabled, true);
@@ -317,12 +317,12 @@ test("Settings and Setup hide the xAI key and disable AI when the server key is 
     assert.match(locked.note, /AI isn't set up on the server/);
     assert.match(locked.status, /AI isn't set up on the server|Grok Bot/);
     assert.equal(locked.webhook, true);
-    await missing.page.screenshot({ path: `${shots}/v30-iphone-ai-missing.png`, fullPage: false });
+    await missing.page.screenshot({ path: `${shots}/v31-iphone-ai-missing.png`, fullPage: false });
     await missing.page.click("#open-settings");
     await missing.page.waitForFunction(() => document.querySelector("#settings-panel")?.hidden === false);
     assert.equal(await missing.page.locator("#settings-xai-key").count(), 0);
     assert.equal(await missing.page.locator("#settings-speech-engine-grok").isDisabled(), true);
-    await missing.page.screenshot({ path: `${shots}/v30-iphone-settings-no-key.png`, fullPage: false });
+    await missing.page.screenshot({ path: `${shots}/v31-iphone-settings-no-key.png`, fullPage: false });
     await missing.context.close();
 
     const ready = await openApp(browser, { deviceName: "iPad Pro 11", aiConfigured: true });
@@ -338,7 +338,7 @@ test("Settings and Setup hide the xAI key and disable AI when the server key is 
     assert.equal(unlocked.grokDisabled, false);
     assert.equal(unlocked.keyFields, 0);
     await ready.page.click("#prep-ai-xai");
-    await ready.page.screenshot({ path: `${shots}/v30-ipad-ai-ready.png`, fullPage: false });
+    await ready.page.screenshot({ path: `${shots}/v31-ipad-ai-ready.png`, fullPage: false });
     await ready.context.close();
   } finally {
     if (browser) await browser.close();

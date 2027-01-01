@@ -46,7 +46,7 @@
         <section class="setup-group" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Settings</h2>
           <p class="hint">Pull the latest Live Prompter and reload. Saved sets, notes, and settings stay on this device.</p>
-          <p id="app-version" class="app-version">v30</p>
+          <p id="app-version" class="app-version">v31</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="update-app">Update app</button>
             <button type="button" class="secondary" id="settings-speech">Listening &amp; speech</button>
@@ -84,6 +84,14 @@
             <span>Use synonym &amp; bilingual triggers</span>
           </label>
           <p class="hint">When this is on, saved Prep trigger keywords help Clues match paraphrases and English/Russian synonyms instantly on this device.</p>
+        </section>
+        <section class="setup-group" aria-labelledby="settings-ordered-heading">
+          <h2 id="settings-ordered-heading">Ordered</h2>
+          <label class="clue-toggle">
+            <input id="settings-ordered-ai-beats-only" type="checkbox">
+            <span>Ordered: AI beats only</span>
+          </label>
+          <p class="hint">When this is on, Ordered steps only through AI organized beats. Original notes, files, and links stay available to Clues.</p>
         </section>
         <section class="setup-group" aria-labelledby="settings-webhook-heading">
           <h2 id="settings-webhook-heading">Grok Bot webhook</h2>
@@ -203,6 +211,11 @@
             <p id="ai-prep-status" class="status" role="status"></p>
           </details>
           <div id="ordered-settings" class="ordered-settings">
+            <label class="clue-toggle">
+              <input id="ordered-ai-beats-only" type="checkbox">
+              <span>Ordered: AI beats only</span>
+            </label>
+            <p class="hint">When this is on, Ordered steps only through AI organized beats. If none exist yet, Ordered shows every resource.</p>
             <p class="eyebrow">Ordered advancing</p>
             <div class="advance-choice" role="radiogroup" aria-label="How Ordered advances">
               <button type="button" id="advance-speak" role="radio" aria-checked="true">Wait until I speak through it</button>

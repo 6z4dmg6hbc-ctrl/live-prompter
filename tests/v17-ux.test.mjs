@@ -66,7 +66,7 @@ test("export buttons appear once, webhook fields save on input, and the shell is
   assert.match(html, /id="clues-include-sets"/);
   assert.match(app, /bot-webhook-url"\)\?\.addEventListener\("input"/);
   assert.match(app, /bot-webhook-key"\)\?\.addEventListener\("input"/);
-  assert.match(html, /v30/);
+  assert.match(html, /v31/);
 });
 
 test("AI organize ingests pasted Ordered notes, a fresh session resets, and sets can be combined", async () => {
@@ -155,7 +155,9 @@ test("AI organize ingests pasted Ordered notes, a fresh session resets, and sets
     assert.match(orderedTitles, /glorify God|purposes and goals/);
     assert.match(orderedTitles, /16 months/);
 
-    await page.click("#clues-own");
+    await page.locator("#ordered-include-dropdown").evaluate((node) => { node.open = false; });
+    await page.locator("#clues-own").scrollIntoViewIfNeeded();
+    await page.locator("#clues-own").click();
     await page.waitForFunction(() => document.querySelector("#clues-sources").hidden === false);
     await page.locator("#clues-sources").evaluate((node) => { node.open = true; });
     await page.fill("#clues-paste", "The harbor crane inspection is due in March.");

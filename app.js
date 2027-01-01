@@ -55,7 +55,7 @@ import {
   readGuidingPanelOpen,
   writeGuidingPanelOpen,
 } from "./lib/guiding.js";
-import { clueSourceChunks, includedSetIds, includeSelectionLabel, ingestBytes, loadSetsMaterial, persistSetFileOrder, removeStoredFile } from "./lib/library.js";
+import { clueSourceChunks, hasAiBeats, includedSetIds, includeSelectionLabel, ingestBytes, loadSetsMaterial, orderedChunksForWalk, persistSetFileOrder, removeStoredFile } from "./lib/library.js";
 import { moveFileId, reorderFileIds, resourceKind, resourceText } from "./lib/resources.js";
 import { isOffline, offlineListenNotice } from "./lib/offline.js";
 import { clueResults, createIndexCache, search } from "./lib/retrieve.js";
@@ -436,6 +436,8 @@ function renderAdvanceSettings() {
   $("clues-own").setAttribute("aria-checked", String(settings.cluesMaterial === "own"));
   $("clues-sources").hidden = settings.cluesMaterial !== "own";
   $("clues-auto").checked = settings.cluesAutoSearch !== false;
+  if ($("ordered-ai-beats-only")) $("ordered-ai-beats-only").checked = settings.orderedAiBeatsOnly !== false;
+  if ($("settings-ordered-ai-beats-only")) $("settings-ordered-ai-beats-only").checked = settings.orderedAiBeatsOnly !== false;
   const useTriggers = $("use-trigger-keywords");
   if (useTriggers) useTriggers.checked = settings.useTriggerKeywords === true;
   $("clues-focus-said").setAttribute("aria-checked", String(settings.cluesFocus === "said"));
@@ -1160,7 +1162,9 @@ function armOrderedClock() {
 }
 
 function syncSteps() {
-  const steps = buildSequence(state.chunks, state.sequenceFiles.length ? state.sequenceFiles : state.files);
+  const settings = loadSettings(localStorage);
+  const walkChunks = orderedChunksForWalk(state.chunks, { aiBeatsOnly: settings.orderedAiBeatsOnly !== false });
+  const steps = buildSequence(walkChunks, state.sequenceFiles.length ? state.sequenceFiles : state.files);
   const same = steps.length === state.steps.length && steps.every((step, index) => step.id === state.steps[index]?.id);
   state.steps = steps;
   if (!same) {
@@ -1262,6 +1266,14 @@ function renderOrdered(pane) {
   layout.className = "ordered-layout";
   const main = document.createElement("div");
   main.className = "ordered-main";
+  const settings = loadSettings(localStorage);
+  if (settings.orderedAiBeatsOnly !== false && !hasAiBeats(state.chunks)) {
+    const hint = document.createElement("p");
+    hint.className = "pane-note";
+    hint.id = "ordered-beats-hint";
+    hint.textContent = "No AI beats yet. Run AI organize into beats. Ordered is showing every resource until then.";
+    main.append(hint);
+  }
   const progress = document.createElement("p");
   progress.className = "step-progress";
   progress.textContent = `Step ${index + 1} of ${state.steps.length} · ${current.fileName}`;
@@ -2024,6 +2036,8 @@ function applySettingsToForm() {
   if ($("settings-use-trigger-keywords")) $("settings-use-trigger-keywords").checked = settings.useTriggerKeywords === true;
   if ($("semantic-clues")) $("semantic-clues").checked = settings.semanticClues === true;
   if ($("settings-semantic-clues")) $("settings-semantic-clues").checked = settings.semanticClues === true;
+  if ($("ordered-ai-beats-only")) $("ordered-ai-beats-only").checked = settings.orderedAiBeatsOnly !== false;
+  if ($("settings-ordered-ai-beats-only")) $("settings-ordered-ai-beats-only").checked = settings.orderedAiBeatsOnly !== false;
 }
 
 function syncListeningState() {
@@ -3075,6 +3089,23 @@ $("clues-auto").addEventListener("change", () => {
   saveSettings(localStorage, { cluesAutoSearch: $("clues-auto").checked });
   applyClueResults();
   renderPanes();
+});
+
+function saveOrderedAiBeatsOnly(checked) {
+  saveSettings(localStorage, { orderedAiBeatsOnly: checked !== false });
+  noteLibraryChanged();
+  syncSteps();
+  renderPanes();
+}
+
+$("ordered-ai-beats-only")?.addEventListener("change", () => {
+  saveOrderedAiBeatsOnly($("ordered-ai-beats-only").checked);
+  if ($("settings-ordered-ai-beats-only")) $("settings-ordered-ai-beats-only").checked = $("ordered-ai-beats-only").checked;
+});
+
+$("settings-ordered-ai-beats-only")?.addEventListener("change", () => {
+  saveOrderedAiBeatsOnly($("settings-ordered-ai-beats-only").checked);
+  if ($("ordered-ai-beats-only")) $("ordered-ai-beats-only").checked = $("settings-ordered-ai-beats-only").checked;
 });
 
 $("clues-focus-said").addEventListener("click", () => {
