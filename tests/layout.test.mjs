@@ -99,6 +99,14 @@ test("split sizes persist separately for portrait and landscape", () => {
     readOrientedSplit(storage, ORDERED_SPLIT_KEY, "landscape", ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT),
     40,
   );
+
+  const fresh = memoryStorage();
+  writeOrientedSplit(fresh, ORDERED_SPLIT_KEY, "landscape", 40, ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT);
+  assert.equal(fresh.getItem(ORDERED_SPLIT_KEY), null);
+  assert.equal(
+    readOrientedSplit(fresh, ORDERED_SPLIT_KEY, "portrait", ORDERED_SPLIT_MIN, ORDERED_SPLIT_MAX, DEFAULT_ORDERED_SPLIT),
+    50,
+  );
 });
 
 test("pane expand state stores only a known pane id", () => {

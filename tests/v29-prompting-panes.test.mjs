@@ -200,6 +200,20 @@ test("iPhone portrait prompting panes resize, expand, scroll, and keep one contr
     await page.click('.pane-expand[data-pane="ordered"]');
     await page.waitForFunction(() => document.querySelector("#panes").dataset.expanded === "");
 
+    await page.click('.pane-expand[data-pane="guiding"]');
+    const guidingExpanded = await page.evaluate(() => ({
+      expanded: document.querySelector("#panes").dataset.expanded,
+      cluesHeadHidden: getComputedStyle(document.querySelector(".clues-head")).display === "none",
+      orderedHidden: getComputedStyle(document.querySelector("#pane-ordered")).display === "none",
+      question: document.querySelector(".guiding-q")?.textContent || "",
+    }));
+    assert.equal(guidingExpanded.expanded, "guiding");
+    assert.equal(guidingExpanded.cluesHeadHidden, true);
+    assert.equal(guidingExpanded.orderedHidden, true);
+    assert.match(guidingExpanded.question, /Which biblical doctrine/);
+    await page.click('.pane-expand[data-pane="guiding"]');
+    await page.waitForFunction(() => document.querySelector("#panes").dataset.expanded === "");
+
     await page.click("#clues-guiding-qs-collapse");
     const collapsed = await page.evaluate(() => ({
       collapsed: document.querySelector("#clues-guiding-qs-panel").classList.contains("is-collapsed"),
@@ -252,11 +266,31 @@ test("iPhone landscape and iPad keep side-by-side resizable panes", async () => 
         orderedLeftOfClues: ordered.right <= clues.left + 2,
         guidingRightOfCards: guiding.left >= main.right - 2,
         splitVisible: getComputedStyle(document.querySelector("#pane-split-ordered")).display !== "none",
+        guidingHead: document.querySelector(".guiding-qs-head").getBoundingClientRect().height,
+        guidingBody: document.querySelector(".guiding-qs-body").getBoundingClientRect().height,
+        question: document.querySelector(".guiding-q")?.textContent || "",
+        collapseVisible: (() => {
+          const button = document.querySelector("#clues-guiding-qs-collapse");
+          const pane = document.querySelector("#clues-guiding-qs-panel").getBoundingClientRect();
+          const box = button.getBoundingClientRect();
+          return box.width > 40 && box.right <= pane.right + 1 && box.left >= pane.left - 1;
+        })(),
+        expandVisible: (() => {
+          const button = document.querySelector('#clues-guiding-qs-panel .pane-expand');
+          const pane = document.querySelector("#clues-guiding-qs-panel").getBoundingClientRect();
+          const box = button.getBoundingClientRect();
+          return box.width > 40 && box.right <= pane.right + 1 && /Expand/.test(button.textContent);
+        })(),
       };
     });
     assert.equal(landscape.orderedLeftOfClues, true);
     assert.equal(landscape.guidingRightOfCards, true);
     assert.equal(landscape.splitVisible, true);
+    assert.ok(landscape.guidingHead < 72, `guiding header ${landscape.guidingHead}`);
+    assert.ok(landscape.guidingBody > 70, `guiding body ${landscape.guidingBody}`);
+    assert.equal(landscape.collapseVisible, true);
+    assert.equal(landscape.expandVisible, true);
+    assert.match(landscape.question, /Which biblical doctrine/);
     await phone.page.screenshot({ path: path.join(shots, "v29-iphone-landscape-prompting.png"), fullPage: false });
     await phone.page.click("#clues-guiding-qs-collapse");
     await phone.page.waitForFunction(() => {

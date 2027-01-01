@@ -205,13 +205,13 @@ test("Ordered and Clues divider resizes, clamps, persists, and resets on double-
     await dragDivider(page, "#pane-split-ordered", 140);
     const widerOrdered = await paneWidths(page);
     assert.ok(widerOrdered.ordered > before.ordered + 40, `ordered ${widerOrdered.ordered} vs ${before.ordered}`);
-    const stored = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit")));
+    const stored = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit.landscape")));
     assert.ok(stored > 50);
     assert.ok(stored <= 78);
     await page.screenshot({ path: `${shots}/ipad-pane-split-ordered.png` });
 
     await dragDivider(page, "#pane-split-ordered", 800);
-    const clamped = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit")));
+    const clamped = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit.landscape")));
     assert.equal(clamped, 78);
     const clampedWidths = await paneWidths(page);
     assert.ok(clampedWidths.cluesPct > 15);
@@ -220,20 +220,20 @@ test("Ordered and Clues divider resizes, clamps, persists, and resets on double-
     await page.waitForFunction(() => window.__prompter && window.__prompter.ready);
     await page.click("#open-prompts");
     await page.waitForFunction(() => document.querySelector(".app").classList.contains("is-live"));
-    const restored = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit")));
+    const restored = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit.landscape")));
     assert.equal(restored, 78);
     const restoredWidths = await paneWidths(page);
     assert.ok(restoredWidths.orderedPct > restoredWidths.cluesPct);
 
     await page.locator("#pane-split-ordered").dblclick();
-    const reset = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit") || "50"));
+    const reset = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit.landscape") || "50"));
     assert.equal(reset, 50);
     const resetWidths = await paneWidths(page);
-    assert.ok(Math.abs(resetWidths.ordered - resetWidths.clues) < 40);
+    assert.ok(Math.abs(resetWidths.orderedPct - 50) < 8, `ordered ${resetWidths.orderedPct}`);
 
     await page.locator("#pane-split-ordered").focus();
     await page.keyboard.press("ArrowLeft");
-    const nudged = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit")));
+    const nudged = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit.landscape")));
     assert.ok(nudged < 50);
     await context.close();
   } finally {
@@ -277,11 +277,11 @@ test("Clues and Guiding Qs divider resizes, clamps, persists, and resets on doub
     await dragDivider(page, "#pane-split-guiding", -80);
     const after = await page.evaluate(() => document.querySelector("#clues-guiding-qs-panel").getBoundingClientRect().width);
     assert.ok(after > before + 20, `guiding ${after} vs ${before}`);
-    const stored = await page.evaluate(() => Number(localStorage.getItem("lp.guidingSplit")));
+    const stored = await page.evaluate(() => Number(localStorage.getItem("lp.guidingSplit.landscape")));
     assert.ok(stored >= 24 && stored <= 60);
 
     await dragDivider(page, "#pane-split-guiding", -600);
-    const clamped = await page.evaluate(() => Number(localStorage.getItem("lp.guidingSplit")));
+    const clamped = await page.evaluate(() => Number(localStorage.getItem("lp.guidingSplit.landscape")));
     assert.equal(clamped, 60);
 
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -297,11 +297,11 @@ test("Clues and Guiding Qs divider resizes, clamps, persists, and resets on doub
       await page.click("#clues-guiding-qs-toggle");
     }
     await page.waitForFunction(() => document.querySelector("#clues-guiding-qs-panel")?.hidden === false);
-    const restored = await page.evaluate(() => Number(localStorage.getItem("lp.guidingSplit")));
+    const restored = await page.evaluate(() => Number(localStorage.getItem("lp.guidingSplit.landscape")));
     assert.equal(restored, 60);
 
     await page.locator("#pane-split-guiding").dblclick();
-    const reset = await page.evaluate(() => Number(localStorage.getItem("lp.guidingSplit") || "38"));
+    const reset = await page.evaluate(() => Number(localStorage.getItem("lp.guidingSplit.landscape") || "38"));
     assert.equal(reset, 38);
     await context.close();
   } finally {

@@ -600,7 +600,7 @@ textarea.is-expanded { resize: none; }
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, var(--ordered-split, 50%)) 16px minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--ordered-split, 50%)) 28px minmax(0, 1fr);
   gap: 0 4px;
   padding: 0 16px;
 }
@@ -611,8 +611,8 @@ textarea.is-expanded { resize: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  min-width: 16px;
+  width: 28px;
+  min-width: 28px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -638,7 +638,7 @@ textarea.is-expanded { resize: none; }
 }
 
 .pane-split-guiding {
-  flex: 0 0 16px;
+  flex: 0 0 28px;
   align-self: stretch;
 }
 
@@ -684,9 +684,33 @@ textarea.is-expanded { resize: none; }
   white-space: nowrap;
 }
 
+.guiding-qs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
 .guiding-qs-head h3 {
-  flex: 1 1 8rem;
+  flex: 1 1 7.5rem;
   min-width: 0;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+@media (min-width: 700px) {
+  .clues-layout .guiding-qs-head h3 {
+    flex: 1 1 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .clues-layout .guiding-qs-head .pane-collapse,
+  .clues-layout .guiding-qs-head .pane-expand {
+    flex: 1 1 0;
+    min-height: 28px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
 }
 
 .guiding-qs-toggle {
@@ -765,6 +789,7 @@ textarea.is-expanded { resize: none; }
     padding: 6px 4px;
   }
   .guiding-qs-panel.is-collapsed .guiding-qs-head {
+    display: flex;
     flex-direction: column;
     align-items: stretch;
     justify-content: flex-start;
@@ -824,8 +849,8 @@ textarea.is-expanded { resize: none; }
   .pane-split-guiding {
     width: 100%;
     min-width: 0;
-    height: 16px;
-    min-height: 16px;
+    height: 28px;
+    min-height: 28px;
     cursor: row-resize;
   }
   .pane-split-guiding::before {
@@ -889,6 +914,7 @@ textarea.is-expanded { resize: none; }
 
 .panes[data-expanded="clues"] .clues-guiding-qs-panel,
 .panes[data-expanded="clues"] .pane-split-guiding,
+.panes[data-expanded="guiding"] .clues-head,
 .panes[data-expanded="guiding"] .clues-main,
 .panes[data-expanded="guiding"] .pane-split-guiding {
   display: none !important;
@@ -1509,8 +1535,8 @@ textarea.is-expanded { resize: none; }
   .pane-split-ordered {
     width: 100%;
     min-width: 0;
-    height: 16px;
-    min-height: 16px;
+    height: 28px;
+    min-height: 28px;
     cursor: row-resize;
   }
   .pane-split-ordered::before {
@@ -1578,7 +1604,7 @@ textarea.is-expanded { resize: none; }
   .prep { grid-template-columns: 1fr 1fr; }
   .panes {
     display: grid;
-    grid-template-columns: minmax(0, var(--ordered-split, 50%)) 16px minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--ordered-split, 50%)) 28px minmax(0, 1fr);
     gap: 0 6px;
   }
   .card-text { font-size: 26px; }
