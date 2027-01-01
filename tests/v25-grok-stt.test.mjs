@@ -57,8 +57,8 @@ test("the v25 shell adds Grok AI transcription settings and keeps API calls off 
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /v31/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v31"/);
+  assert.match(html, /v32/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v32"/);
   assert.match(sw, /lib\/grok-stt\.js/);
   assert.match(sw, /\/api\//);
   assert.match(html, /id="settings-speech-engine-browser"/);
@@ -103,7 +103,7 @@ test("Settings shows the Speech engine selector without an xAI API key field on 
       keyFields: document.querySelectorAll("#settings-xai-key, #xai-key").length,
       stored: JSON.parse(localStorage.getItem("lp.settings") || "{}"),
     }));
-    assert.equal(panel.version, "v31");
+    assert.equal(panel.version, "v32");
     assert.equal(panel.browser, "Browser");
     assert.match(panel.grok, /Grok AI/);
     assert.equal(panel.grokChecked, "true");

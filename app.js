@@ -6,7 +6,6 @@ import {
   candidateChunks,
   createLiveAiGate,
   mergeSemanticClues,
-  documentsFromChunks,
   fetchHealth,
   isStaticPagesHost,
   pollPrepJob,
@@ -55,7 +54,15 @@ import {
   readGuidingPanelOpen,
   writeGuidingPanelOpen,
 } from "./lib/guiding.js";
-import { clueSourceChunks, hasAiBeats, includedSetIds, includeSelectionLabel, ingestBytes, loadSetsMaterial, orderedChunksForWalk, persistSetFileOrder, removeStoredFile } from "./lib/library.js";
+import { AI_BEATS_FILE, clueSourceChunks, hasAiBeats, includedSetIds, includeSelectionLabel, ingestBytes, loadSetsMaterial, orderedChunksForWalk, persistSetFileOrder, removeStoredFile } from "./lib/library.js";
+import {
+  beatSourceManifest,
+  beatsAreStale,
+  mergePrepResults,
+  prepDocumentsFromChunks,
+  sourceNameFromStep,
+  splitPrepDocuments,
+} from "./lib/prep-sources.js";
 import { moveFileId, reorderFileIds, resourceKind, resourceText } from "./lib/resources.js";
 import { isOffline, offlineListenNotice } from "./lib/offline.js";
 import { clueResults, createIndexCache, search } from "./lib/retrieve.js";
@@ -781,7 +788,7 @@ async function organizeOrderedWithAi() {
   if ($("paste")?.value.trim()) {
     await addPaste(state.setId, state.files, "paste");
   }
-  const documents = documentsFromChunks(state.chunks);
+  const documents = prepDocumentsFromChunks(state.chunks);
   if (!documents.length) {
     if (status) status.textContent = "Add Ordered material first.";
     return;
@@ -789,44 +796,63 @@ async function organizeOrderedWithAi() {
   const mode = currentPrepAiMode();
   const includeGuidingQuestions = loadSettings(localStorage).includeGuidingQuestions === true;
   const includeTriggerKeywords = loadSettings(localStorage).includeTriggerKeywords === true;
-  const body = {
-    goal: readPrep().goal,
-    audience: readPrep().audience,
-    language: loadSettings(localStorage).speechLanguage,
-    includeGuidingQuestions,
-    includeTriggerKeywords,
-    documents,
-  };
+  const batches = splitPrepDocuments(documents);
   try {
-    let markdown = "";
-    let guidingQuestions = [];
-    let beatTriggers = [];
-    if (mode === "xai") {
-      if (status) status.textContent = "Organizing notes into speaking beats…";
-      const result = await postApi("./api/ai/prep", body, apiCallOptions());
-      markdown = result.markdown;
-      guidingQuestions = result.guidingQuestions;
-      beatTriggers = result.beatTriggers || beatTriggersFromBeats(result.beats);
-    } else {
-      if (!botPrepReady({ health: state.aiHealth, webhookUrl: readWebhookUrl(), webhookKey: readWebhookKey() })) {
-        if (status) status.textContent = "Add a Grok Bot webhook URL and key, or set them on Vercel.";
-        return;
+    const results = [];
+    for (let index = 0; index < batches.length; index += 1) {
+      const batch = batches[index];
+      const sourceName = batch[0]?.name || "Notes";
+      if (status) {
+        status.textContent = batches.length > 1
+          ? `Grok Bot is organizing your beats… ${sourceName} (${index + 1} of ${batches.length})`
+          : "Grok Bot is organizing your beats…";
       }
-      if (status) status.textContent = "Grok Bot is organizing your beats…";
-      if (!state.aiHealth?.botPrepConfigured) {
-        body.webhookUrl = readWebhookUrl();
-        body.webhookKey = readWebhookKey();
+      const body = {
+        goal: readPrep().goal,
+        audience: readPrep().audience,
+        language: loadSettings(localStorage).speechLanguage,
+        includeGuidingQuestions,
+        includeTriggerKeywords,
+        documents: batch.map((doc) => ({ name: doc.name, text: doc.text })),
+      };
+      try {
+        if (mode === "xai") {
+          const result = await postApi("./api/ai/prep", body, apiCallOptions());
+          results.push({
+            sourceName,
+            markdown: result.markdown,
+            guidingQuestions: result.guidingQuestions,
+            beatTriggers: result.beatTriggers || beatTriggersFromBeats(result.beats),
+          });
+        } else {
+          if (!botPrepReady({ health: state.aiHealth, webhookUrl: readWebhookUrl(), webhookKey: readWebhookKey() })) {
+            if (status) status.textContent = "Add a Grok Bot webhook URL and key, or set them on Vercel.";
+            return;
+          }
+          if (!state.aiHealth?.botPrepConfigured) {
+            body.webhookUrl = readWebhookUrl();
+            body.webhookKey = readWebhookKey();
+          }
+          const started = await startPrepJob(body, apiCallOptions());
+          const done = await pollPrepJob(started.jobId, started.readToken, apiCallOptions());
+          results.push({
+            sourceName,
+            markdown: done.markdown,
+            guidingQuestions: done.guidingQuestions,
+            beatTriggers: done.beatTriggers,
+          });
+        }
+      } catch (error) {
+        throw new Error(`${sourceName} could not be organized. ${error.message || "AI organize failed."}`);
       }
-      const started = await startPrepJob(body, apiCallOptions());
-      const done = await pollPrepJob(started.jobId, started.readToken, apiCallOptions());
-      markdown = done.markdown;
-      guidingQuestions = done.guidingQuestions;
-      beatTriggers = done.beatTriggers;
     }
-    await ingestBytes(state.db, state.setId, "AI organized beats.md", new TextEncoder().encode(markdown));
-    const nextQuestions = normalizeGuidingQuestions(guidingQuestions);
+    const merged = mergePrepResults(results);
+    if (!merged.markdown.trim()) throw new Error("AI organize did not return beats for every resource.");
+    await ingestBytes(state.db, state.setId, "AI organized beats.md", new TextEncoder().encode(merged.markdown));
+    await saveBeatSources(beatSourceManifest(documents));
+    const nextQuestions = normalizeGuidingQuestions(merged.guidingQuestions);
     if (includeGuidingQuestions && nextQuestions.length) await saveGuidingQuestions(nextQuestions);
-    const nextTriggers = normalizeBeatTriggers(beatTriggers);
+    const nextTriggers = normalizeBeatTriggers(merged.beatTriggers);
     if (includeTriggerKeywords && nextTriggers.length) await saveBeatTriggers(nextTriggers);
     noteLibraryChanged();
     await reload();
@@ -1161,14 +1187,16 @@ function armOrderedClock() {
   }, 1000);
 }
 
-function syncSteps() {
+function syncSteps({ preserveStep = false } = {}) {
+  const previousSteps = state.steps;
+  const previousIndex = state.stepIndex;
   const settings = loadSettings(localStorage);
   const walkChunks = orderedChunksForWalk(state.chunks, { aiBeatsOnly: settings.orderedAiBeatsOnly !== false });
   const steps = buildSequence(walkChunks, state.sequenceFiles.length ? state.sequenceFiles : state.files);
   const same = steps.length === state.steps.length && steps.every((step, index) => step.id === state.steps[index]?.id);
   state.steps = steps;
   if (!same) {
-    state.stepIndex = 0;
+    state.stepIndex = preserveStep ? mapOrderedStep(previousSteps, previousIndex, steps) : 0;
     state.stepHold = null;
   } else {
     state.stepIndex = clampIndex(state.stepIndex, steps.length);
@@ -1229,6 +1257,49 @@ async function saveBeatTriggers(triggers) {
   noteLibraryChanged();
 }
 
+async function saveBeatSources(beatSources) {
+  const set = state.sets.find((item) => item.id === state.setId);
+  if (!set || !state.db) return;
+  const record = { ...set, beatSources };
+  await putSet(state.db, record);
+  await refreshSetLists();
+}
+
+function currentBeatSources() {
+  return state.sets.find((item) => item.id === state.setId)?.beatSources;
+}
+
+function orderedBeatsStale() {
+  return beatsAreStale(currentBeatSources(), prepDocumentsFromChunks(state.chunks), {
+    hasBeats: hasAiBeats(state.chunks),
+  });
+}
+
+function beatsStaleBanner() {
+  const banner = document.createElement("div");
+  banner.className = "beats-stale";
+  banner.id = "beats-stale";
+  const text = document.createElement("p");
+  text.textContent = "AI beats are out of date";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary";
+  button.id = "beats-reorganize";
+  button.textContent = "Re-organize";
+  button.addEventListener("click", () => organizeOrderedWithAi());
+  banner.append(text, button);
+  return banner;
+}
+
+function mapOrderedStep(previousSteps, previousIndex, nextSteps) {
+  const previous = previousSteps[previousIndex];
+  if (!previous || !nextSteps.length) return 0;
+  const source = previous.fileName === AI_BEATS_FILE ? sourceNameFromStep(previous) : previous.fileName;
+  if (!source) return 0;
+  const index = nextSteps.findIndex((step) => step.fileName === source || sourceNameFromStep(step) === source);
+  return index >= 0 ? index : 0;
+}
+
 function askedKey(index, question) {
   return `${index}::${question}`;
 }
@@ -1243,9 +1314,41 @@ function renderOrdered(pane) {
   head.className = "ordered-head";
   const heading = document.createElement("h2");
   heading.textContent = "Ordered";
-  head.append(heading, paneExpandButton("ordered"));
+  const mode = document.createElement("div");
+  mode.className = "ordered-mode";
+  mode.setAttribute("role", "group");
+  mode.setAttribute("aria-label", "Ordered source");
+  const beatsReady = hasAiBeats(state.chunks);
+  const beatsOn = loadSettings(localStorage).orderedAiBeatsOnly !== false && beatsReady;
+  const beatsButton = document.createElement("button");
+  beatsButton.type = "button";
+  beatsButton.id = "ordered-mode-beats";
+  beatsButton.textContent = "AI beats";
+  beatsButton.disabled = !beatsReady;
+  beatsButton.setAttribute("aria-pressed", String(beatsOn));
+  beatsButton.title = beatsReady ? "Show AI beats" : "Run AI organize to use AI beats";
+  beatsButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    saveOrderedAiBeatsOnly(true);
+    if ($("ordered-ai-beats-only")) $("ordered-ai-beats-only").checked = true;
+    if ($("settings-ordered-ai-beats-only")) $("settings-ordered-ai-beats-only").checked = true;
+  });
+  const originalButton = document.createElement("button");
+  originalButton.type = "button";
+  originalButton.id = "ordered-mode-original";
+  originalButton.textContent = "Original";
+  originalButton.setAttribute("aria-pressed", String(!beatsOn));
+  originalButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    saveOrderedAiBeatsOnly(false);
+    if ($("ordered-ai-beats-only")) $("ordered-ai-beats-only").checked = false;
+    if ($("settings-ordered-ai-beats-only")) $("settings-ordered-ai-beats-only").checked = false;
+  });
+  mode.append(beatsButton, originalButton);
+  head.append(heading, mode, paneExpandButton("ordered"));
   bindHeaderExpand(head, "ordered");
   pane.append(head);
+  if (orderedBeatsStale()) pane.append(beatsStaleBanner());
   if (!state.steps.length) {
     const layout = document.createElement("div");
     layout.className = "ordered-layout";
@@ -1819,6 +1922,8 @@ function materialSummary(primaryFiles, combinedFiles, sets, ids, primaryId, empt
 }
 
 function renderSources() {
+  const stale = $("setup-beats-stale");
+  if (stale) stale.hidden = !orderedBeatsStale();
   fillSetSelect($("set-select"), state.sets, state.setId);
   fillFileList($("file-list"), state.files, state.chunks.filter((chunk) => chunk.setId === state.setId));
   const orderedIds = includedSetIds(state.setId, state.includedSetIds, state.sets.map((set) => set.id));
@@ -2038,6 +2143,8 @@ function applySettingsToForm() {
   if ($("settings-semantic-clues")) $("settings-semantic-clues").checked = settings.semanticClues === true;
   if ($("ordered-ai-beats-only")) $("ordered-ai-beats-only").checked = settings.orderedAiBeatsOnly !== false;
   if ($("settings-ordered-ai-beats-only")) $("settings-ordered-ai-beats-only").checked = settings.orderedAiBeatsOnly !== false;
+  const stale = $("setup-beats-stale");
+  if (stale) stale.hidden = !orderedBeatsStale();
 }
 
 function syncListeningState() {
@@ -3092,9 +3199,10 @@ $("clues-auto").addEventListener("change", () => {
 });
 
 function saveOrderedAiBeatsOnly(checked) {
+  if (checked && !hasAiBeats(state.chunks)) return;
   saveSettings(localStorage, { orderedAiBeatsOnly: checked !== false });
   noteLibraryChanged();
-  syncSteps();
+  syncSteps({ preserveStep: true });
   renderPanes();
 }
 
@@ -3106,6 +3214,10 @@ $("ordered-ai-beats-only")?.addEventListener("change", () => {
 $("settings-ordered-ai-beats-only")?.addEventListener("change", () => {
   saveOrderedAiBeatsOnly($("settings-ordered-ai-beats-only").checked);
   if ($("ordered-ai-beats-only")) $("ordered-ai-beats-only").checked = $("settings-ordered-ai-beats-only").checked;
+});
+
+$("setup-beats-reorganize")?.addEventListener("click", () => {
+  organizeOrderedWithAi();
 });
 
 $("clues-focus-said").addEventListener("click", () => {

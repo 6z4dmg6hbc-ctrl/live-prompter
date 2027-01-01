@@ -194,8 +194,8 @@ test("the shell is v26 and Clues markup can host the guiding questions panel", (
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /v31/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v31"/);
+  assert.match(html, /v32/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v32"/);
   assert.match(app, /clues-guiding-qs-toggle/);
   assert.match(app, /clues-guiding-qs-panel/);
   assert.match(app, /rankGuidingBeatsForClues/);

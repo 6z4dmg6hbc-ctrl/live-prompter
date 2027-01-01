@@ -27,7 +27,7 @@ async function waitForServer() {
     }
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  throw new Error("v31 server did not start");
+  throw new Error("v32 server did not start");
 }
 
 async function openApp(browser, deviceName, viewport) {
@@ -93,13 +93,13 @@ async function dragHandle(page, selector, delta) {
   await page.mouse.up();
 }
 
-test("the v31 shell makes prompting panes resizable and keeps one control set", () => {
+test("the v32 shell makes prompting panes resizable and keeps one control set", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-  assert.match(html, /v31/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v31"/);
+  assert.match(html, /v32/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v32"/);
   assert.match(app, /togglePaneExpand/);
   assert.match(app, /setGuidingCollapsed/);
   assert.match(css, /data-expanded/);
@@ -167,7 +167,7 @@ test("iPhone portrait prompting panes resize, expand, scroll, and keep one contr
     assert.equal(layout.orderedScroll, "auto");
     assert.equal(layout.cluesScroll, "auto");
     assert.equal(layout.guidingScroll, "auto");
-    await page.screenshot({ path: path.join(shots, "v31-iphone-portrait-prompting.png"), fullPage: false });
+    await page.screenshot({ path: path.join(shots, "v32-iphone-portrait-prompting.png"), fullPage: false });
 
     const beforeOrdered = await page.evaluate(() => document.querySelector("#pane-ordered").getBoundingClientRect().height);
     await dragHandle(page, "#pane-split-ordered", 70);
@@ -180,7 +180,7 @@ test("iPhone portrait prompting panes resize, expand, scroll, and keep one contr
     await dragHandle(page, "#pane-split-guiding", -50);
     const afterGuiding = await page.evaluate(() => document.querySelector("#clues-guiding-qs-panel").getBoundingClientRect().height);
     assert.ok(afterGuiding > beforeGuiding + 16, `guiding ${afterGuiding} vs ${beforeGuiding}`);
-    await page.screenshot({ path: path.join(shots, "v31-iphone-portrait-resized.png"), fullPage: false });
+    await page.screenshot({ path: path.join(shots, "v32-iphone-portrait-resized.png"), fullPage: false });
 
     await page.locator("#pane-split-ordered").dblclick();
     const resetOrdered = await page.evaluate(() => Number(localStorage.getItem("lp.orderedSplit.portrait") || "50"));
@@ -196,7 +196,7 @@ test("iPhone portrait prompting panes resize, expand, scroll, and keep one contr
     assert.equal(expanded.expanded, "ordered");
     assert.equal(expanded.cluesHidden, true);
     assert.ok(expanded.orderedHeight > expanded.panesHeight * 0.85);
-    await page.screenshot({ path: path.join(shots, "v31-iphone-portrait-expanded-ordered.png"), fullPage: false });
+    await page.screenshot({ path: path.join(shots, "v32-iphone-portrait-expanded-ordered.png"), fullPage: false });
     await page.click('.pane-expand[data-pane="ordered"]');
     await page.waitForFunction(() => document.querySelector("#panes").dataset.expanded === "");
 
@@ -291,7 +291,7 @@ test("iPhone landscape and iPad keep side-by-side resizable panes", async () => 
     assert.equal(landscape.collapseVisible, true);
     assert.equal(landscape.expandVisible, true);
     assert.match(landscape.question, /Which biblical doctrine/);
-    await phone.page.screenshot({ path: path.join(shots, "v31-iphone-landscape-prompting.png"), fullPage: false });
+    await phone.page.screenshot({ path: path.join(shots, "v32-iphone-landscape-prompting.png"), fullPage: false });
     await phone.page.click("#clues-guiding-qs-collapse");
     await phone.page.waitForFunction(() => {
       const card = document.querySelector("#pane-clues .card");
@@ -310,7 +310,7 @@ test("iPhone landscape and iPad keep side-by-side resizable panes", async () => 
     assert.ok(collapsedLandscape.guidingWidth < 80, `collapsed guiding ${collapsedLandscape.guidingWidth}`);
     assert.ok(collapsedLandscape.mainWidth > 180, `clues main ${collapsedLandscape.mainWidth}`);
     assert.ok(collapsedLandscape.cardWidth > 140, `card ${collapsedLandscape.cardWidth}`);
-    await phone.page.screenshot({ path: path.join(shots, "v31-iphone-landscape-guiding-collapsed.png"), fullPage: false });
+    await phone.page.screenshot({ path: path.join(shots, "v32-iphone-landscape-guiding-collapsed.png"), fullPage: false });
     await phone.page.click("#clues-guiding-qs-collapse");
     await phone.context.close();
 
@@ -329,7 +329,7 @@ test("iPhone landscape and iPad keep side-by-side resizable panes", async () => 
     assert.equal(portrait.splitVisible, true);
     assert.equal(portrait.guidingVisible, true);
     assert.equal(portrait.sideBySide, true);
-    await ipad.page.screenshot({ path: path.join(shots, "v31-ipad-portrait-prompting.png"), fullPage: false });
+    await ipad.page.screenshot({ path: path.join(shots, "v32-ipad-portrait-prompting.png"), fullPage: false });
     await ipad.context.close();
   } finally {
     if (browser) await browser.close();
