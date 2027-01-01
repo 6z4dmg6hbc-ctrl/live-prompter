@@ -241,7 +241,7 @@ test("Setup and Clues markup include the guiding questions controls", () => {
   assert.doesNotMatch(html, /right side of Ordered and Clues/);
   assert.match(app, /includeGuidingQuestions/);
   assert.match(app, /guidingQuestions/);
-  assert.match(app, /normalizeGuidingQuestions\(guidingQuestions\)/);
+  assert.match(app, /normalizeGuidingQuestions\(merged\.guidingQuestions\)/);
   assert.match(app, /clues-guiding-qs-toggle/);
   assert.doesNotMatch(app, /id = "guiding-qs-toggle"/);
   assert.match(readme, /includeGuidingQuestions/);

@@ -31,7 +31,7 @@ async function waitForServer() {
     }
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  throw new Error("v31 server did not start");
+  throw new Error("v32 server did not start");
 }
 
 test("Ordered AI beats only defaults on and syncs, including for existing settings", () => {
@@ -72,12 +72,12 @@ test("Ordered walk keeps only AI beats when they exist, and Clues still sees eve
   assert.equal(clues.length, 2);
 });
 
-test("the v31 shell offers Ordered: AI beats only and leaves Clues unfiltered", () => {
+test("the v32 shell offers Ordered: AI beats only and leaves Clues unfiltered", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
   const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
-  assert.match(html, /v31/);
-  assert.match(sw, /CACHE_VERSION = "live-prompter-v31"/);
+  assert.match(html, /v32/);
+  assert.match(sw, /CACHE_VERSION = "live-prompter-v32"/);
   assert.match(html, /id="ordered-ai-beats-only"/);
   assert.match(html, /id="settings-ordered-ai-beats-only"/);
   assert.match(html, /Ordered: AI beats only/);

@@ -675,6 +675,47 @@ textarea.is-expanded { resize: none; }
 .clues-head h2,
 .guiding-qs-head h3 { margin: 0; }
 
+.ordered-mode {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.ordered-mode button {
+  min-height: 32px;
+  border: 0;
+  border-radius: 0;
+  padding: 0 10px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ordered-mode button[aria-pressed="true"] {
+  background: var(--ordered-line);
+  color: #fff;
+}
+
+.ordered-mode button:disabled {
+  opacity: 0.45;
+}
+
+.beats-stale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(181, 129, 42, 0.16);
+}
+
+.beats-stale p { margin: 0; font-weight: 700; }
+
 .pane-expand,
 .pane-collapse {
   min-height: 32px;

@@ -46,7 +46,7 @@
         <section class="setup-group" aria-labelledby="settings-heading">
           <h2 id="settings-heading">Settings</h2>
           <p class="hint">Pull the latest Live Prompter and reload. Saved sets, notes, and settings stay on this device.</p>
-          <p id="app-version" class="app-version">v31</p>
+          <p id="app-version" class="app-version">v32</p>
           <div class="source-row settings-actions">
             <button type="button" class="secondary" id="update-app">Update app</button>
             <button type="button" class="secondary" id="settings-speech">Listening &amp; speech</button>
@@ -209,6 +209,10 @@
             </label>
             <p class="hint">Optional. When this is on, AI organize also saves synonym, paraphrase, and English/Russian trigger keywords for each beat. The beat text on screen stays the same.</p>
             <p id="ai-prep-status" class="status" role="status"></p>
+            <div id="setup-beats-stale" class="beats-stale" hidden>
+              <p>AI beats are out of date</p>
+              <button type="button" class="secondary" id="setup-beats-reorganize">Re-organize</button>
+            </div>
           </details>
           <div id="ordered-settings" class="ordered-settings">
             <label class="clue-toggle">
